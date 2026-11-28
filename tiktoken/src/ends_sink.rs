@@ -435,7 +435,9 @@ impl PieceSink for EndsSink<'_, '_> {
                 }
                 self.n += k;
             }
-            Err(key) => self.other(&buf[start..end], key),
+            Err(NO_KEY) => self.other(&buf[start..end], NO_KEY),
+            // `probe_entry` walked the chain: the table does not hold it
+            Err(key) => self.slow(&buf[start..end], key),
         }
     }
 }
