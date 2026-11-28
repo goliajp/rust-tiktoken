@@ -33,7 +33,7 @@ use super::key::{HASH_MUL, hash, hash_with};
 
 #[path = "fast_read.rs"]
 mod read;
-pub(crate) use read::copy_ids;
+pub(crate) use read::{copy_ids, each_in_blocks};
 #[path = "fast_token.rs"]
 mod token;
 pub(crate) use token::TokenProbe;

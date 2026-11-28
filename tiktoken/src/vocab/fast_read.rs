@@ -42,6 +42,36 @@ pub(crate) unsafe fn copy_ids(src: *const u32, dst: *mut u32, n: usize) {
     }
 }
 
+/// Call `f(j)` for every `j < n` (`n >= 1`), in the block pattern of
+/// [`copy_ids`]: a few fixed-size groups, some `j` twice, rather than a
+/// loop of `n` steps whose exit mispredicts on every piece. `f` must give
+/// the same result when called again with the same `j`.
+#[inline(always)]
+pub(crate) fn each_in_blocks(n: usize, mut f: impl FnMut(usize)) {
+    debug_assert!(n >= 1);
+    if n >= 8 {
+        let mut k = 0;
+        while k + 8 < n {
+            for l in 0..8 {
+                f(k + l);
+            }
+            k += 8;
+        }
+        for l in 0..8 {
+            f(n - 8 + l);
+        }
+    } else if n >= 4 {
+        for l in 0..4 {
+            f(l);
+            f(n - 4 + l);
+        }
+    } else {
+        f(0);
+        f(n / 2);
+        f(n - 1);
+    }
+}
+
 impl Entry {
     #[inline(always)]
     fn inline_ids(&self) -> [u32; 3] {
@@ -96,6 +126,20 @@ impl FastTable {
                     .iter()
                     .map(|w| w.load(Ordering::Relaxed)),
             );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::each_in_blocks;
+
+    #[test]
+    fn blocks_visit_exactly_the_range() {
+        for n in 1..=40 {
+            let mut seen = vec![0u32; n];
+            each_in_blocks(n, |j| seen[j] += 1);
+            assert!(seen.iter().all(|&c| c >= 1), "n = {n}: {seen:?}");
         }
     }
 }

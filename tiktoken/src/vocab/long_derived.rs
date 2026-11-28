@@ -22,8 +22,8 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering};
 
-use super::copy_ids;
 use super::key::hash_long;
+use super::{copy_ids, each_in_blocks};
 
 /// Longest piece kept.
 pub(crate) const LONG_KEY_MAX: usize = 255;
@@ -224,10 +224,13 @@ impl LongDerived {
         let e = self
             .ends
             .get_or_init(|| (0..ARENA_WORDS + 8).map(|_| AtomicU8::new(0)).collect());
-        let at = &e[self.word_of(ids)..];
+        let w = self.word_of(ids);
+        let at = &e[w..w + ends.len()];
         // every encode that keeps them writes the same bytes
-        for (b, &x) in at[1..ends.len()].iter().zip(&ends[1..]) {
-            b.store(x, Ordering::Relaxed);
+        if ends.len() > 1 {
+            each_in_blocks(ends.len() - 1, |j| {
+                at[1 + j].store(ends[1 + j], Ordering::Relaxed)
+            });
         }
         at[0].store(ends[0], Ordering::Release);
     }

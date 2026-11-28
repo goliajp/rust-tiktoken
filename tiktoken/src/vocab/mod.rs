@@ -21,7 +21,7 @@ mod splits;
 mod walls;
 
 pub(crate) use atoms::{Atoms, char_len};
-pub(crate) use fast::{Entry, Home, HomeProbe, copy_ids};
+pub(crate) use fast::{Entry, Home, HomeProbe, copy_ids, each_in_blocks};
 use fast::{FastTable, TokenProbe};
 use filter::{FilterProbe, KeyFilter};
 pub(crate) use key::{FAST_KEY_MAX, KEY_READ, key_in, key_of, key_padded};
