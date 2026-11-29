@@ -54,7 +54,8 @@ unsafe fn put(ip: *mut u32, ep: *mut usize, got: &[u32], rel: &[u8], at: usize) 
     // SAFETY: passed on from the caller
     unsafe {
         copy_ids(got.as_ptr(), ip, n);
-        each_in_blocks(n, |j| ep.add(j).write(at + rel[j] as usize));
+        let r = rel.as_ptr();
+        each_in_blocks(n, |j| ep.add(j).write(at + *r.add(j) as usize));
     }
     n
 }

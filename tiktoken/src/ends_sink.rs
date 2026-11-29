@@ -172,7 +172,9 @@ impl<'e, 'v> EndsSink<'e, 'v> {
                 // the first time an encode with ends meets this piece
                 piece_ends(vocab, ids.as_ptr(), ep, k, at, self.at);
                 let mut ends = [0u8; LONG_KEY_MAX];
-                each_in_blocks(k, |j| ends[j] = (*ep.add(j) - at) as u8);
+                let e = ends.as_mut_ptr();
+                // a long piece has at most LONG_KEY_MAX ids
+                each_in_blocks(k, |j| *e.add(j) = (*ep.add(j) - at) as u8);
                 vocab.keep_long_ends(&ids, &ends[..k]);
                 self.n += k;
                 return;

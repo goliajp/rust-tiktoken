@@ -228,8 +228,10 @@ impl LongDerived {
         let at = &e[w..w + ends.len()];
         // every encode that keeps them writes the same bytes
         if ends.len() > 1 {
-            each_in_blocks(ends.len() - 1, |j| {
-                at[1 + j].store(ends[1 + j], Ordering::Relaxed)
+            // SAFETY: every `1 + j` is below `ends.len()`, which is `at.len()`
+            each_in_blocks(ends.len() - 1, |j| unsafe {
+                at.get_unchecked(1 + j)
+                    .store(*ends.get_unchecked(1 + j), Ordering::Relaxed)
             });
         }
         at[0].store(ends[0], Ordering::Release);
