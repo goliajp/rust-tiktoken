@@ -33,6 +33,24 @@ upgrading. Affected:
 Each change is detailed, with its differential-test evidence, in the version
 entries below.
 
+## [Unreleased]
+
+### Performance
+
+- `encode_with_ends` and `encode_with_ends_into`: a short piece the shared
+  table lacks is no longer looked up a second time, and the token ends of a
+  piece met for the first time are written in a few fixed-size blocks rather
+  than one at a time, so the loop exits no longer mispredict on every piece.
+  On the 179 KB Chinese and 180 KB Japanese texts, with the shared tables
+  cleared before each call, such a call now takes 0.6 to 1.7% fewer
+  instructions and 1.7 to 4.3% fewer branch mispredictions than in 5.7.2,
+  and the block writes alone save 0.4 to 2.7% of its cycles (x86-64,
+  `cl100k_base` and `o200k_base`, median of 9 runs). Its cycles are now
+  within 0.3% of `encode_into` followed by summing the `token_bytes`
+  lengths, or below them.
+- `encode`, `encode_into` and `count` are unchanged: their instructions per
+  call are within 0.01% of 5.7.2's on x86-64 and the M6.
+
 ## [5.7.2] - 2026-11-28
 
 ### Performance

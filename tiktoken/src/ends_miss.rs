@@ -11,7 +11,9 @@ use crate::encode_loop::{Engine, NO_KEY};
 use crate::encode_miss::MID_LONG;
 use crate::merge::{self, SMALL_MAX};
 use crate::piece_cache;
-use crate::vocab::{ABSENT, FAST_KEY_MAX, LONG_KEY_MAX, LongPiece, Vocab, copy_ids};
+use crate::vocab::{
+    ABSENT, FAST_KEY_MAX, LONG_KEY_MAX, LongPiece, Vocab, copy_ids, each_in_blocks,
+};
 
 /// Merge `piece` (up to [`LONG_KEY_MAX`] bytes) into `ids`, and the end of
 /// each id's token in the piece into `ends`; both have room for an id per
@@ -52,9 +54,8 @@ unsafe fn put(ip: *mut u32, ep: *mut usize, got: &[u32], rel: &[u8], at: usize) 
     // SAFETY: passed on from the caller
     unsafe {
         copy_ids(got.as_ptr(), ip, n);
-        for (j, &e) in rel.iter().enumerate() {
-            ep.add(j).write(at + e as usize);
-        }
+        let r = rel.as_ptr();
+        each_in_blocks(n, |j| ep.add(j).write(at + *r.add(j) as usize));
     }
     n
 }

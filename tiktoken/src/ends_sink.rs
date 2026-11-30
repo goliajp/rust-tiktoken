@@ -11,7 +11,9 @@ use std::sync::atomic::Ordering;
 use crate::encode_loop::{Engine, NO_KEY, piece_key, probe, probe_entry};
 use crate::encode_sink::ROOM;
 use crate::pretokenize::windowed::PieceSink;
-use crate::vocab::{Entry, Home, HomeProbe, LONG_KEY_MAX, LongIds, Vocab, copy_ids};
+use crate::vocab::{
+    Entry, Home, HomeProbe, LONG_KEY_MAX, LongIds, Vocab, copy_ids, each_in_blocks,
+};
 
 pub(crate) struct EndsSink<'e, 'v> {
     engine: &'e Engine<'e>,
@@ -170,9 +172,9 @@ impl<'e, 'v> EndsSink<'e, 'v> {
                 // the first time an encode with ends meets this piece
                 piece_ends(vocab, ids.as_ptr(), ep, k, at, self.at);
                 let mut ends = [0u8; LONG_KEY_MAX];
-                for (j, e) in ends[..k].iter_mut().enumerate() {
-                    *e = (*ep.add(j) - at) as u8;
-                }
+                let e = ends.as_mut_ptr();
+                // a long piece has at most LONG_KEY_MAX ids
+                each_in_blocks(k, |j| *e.add(j) = (*ep.add(j) - at) as u8);
                 vocab.keep_long_ends(&ids, &ends[..k]);
                 self.n += k;
                 return;
