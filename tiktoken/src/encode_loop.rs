@@ -81,7 +81,7 @@ impl Engine<'_> {
                 unsafe { self.encode_windows_v3(kind, text, out) };
                 return;
             }
-            self.encode_windows::<false>(kind, text, out);
+            self.encode_windows_baseline(kind, text, out);
             return;
         }
         self.encode_scalar(text, out);
@@ -92,6 +92,14 @@ impl Engine<'_> {
         let mut sink = EncodeSink::<V3>::new(self, out);
         window_dispatch(self.pre, kind, text, &mut sink);
         sink.finish();
+    }
+
+    // out of line where a v3 build exists: inlined, its frame would sit under
+    // the v3 one, and each is about 150 KB in a debug build
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
+    #[cfg_attr(not(target_arch = "x86_64"), inline(always))]
+    fn encode_windows_baseline(&self, kind: WindowKind, text: &str, out: &mut Vec<u32>) {
+        self.encode_windows::<false>(kind, text, out);
     }
 
     /// [`encode_windows`](Self::encode_windows) compiled for x86-64-v3: the
@@ -117,7 +125,7 @@ impl Engine<'_> {
                 // SAFETY: the CPU has the features
                 return unsafe { self.count_windows_v3(kind, text) };
             }
-            return self.count_windows::<false>(kind, text);
+            return self.count_windows_baseline(kind, text);
         }
         self.count_scalar(text)
     }
@@ -132,6 +140,12 @@ impl Engine<'_> {
         };
         window_dispatch(self.pre, kind, text, &mut sink);
         sink.finish()
+    }
+
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
+    #[cfg_attr(not(target_arch = "x86_64"), inline(always))]
+    fn count_windows_baseline(&self, kind: WindowKind, text: &str) -> usize {
+        self.count_windows::<false>(kind, text)
     }
 
     /// [`count_windows`](Self::count_windows) compiled for x86-64-v3.
