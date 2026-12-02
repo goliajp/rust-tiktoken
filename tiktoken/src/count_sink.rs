@@ -6,9 +6,20 @@ use crate::miss_batch::Batch;
 use crate::pretokenize::windowed::PieceSink;
 use crate::vocab::{Home, HomeProbe};
 
-/// The counting twin of `encode_hits` in `encode_sink`.
-#[inline(never)]
-fn count_hits(
+crate::cpu::leaf! {
+    /// The counting twin of `encode_hits` in `encode_sink`.
+    fn count_hits = hits(
+        home: HomeProbe<'_>,
+        buf: &[u8],
+        start: usize,
+        offs: &[u16],
+        i: usize,
+        count: usize,
+    ) -> (usize, usize, (u64, u64))
+}
+
+#[inline(always)]
+fn hits(
     home: HomeProbe<'_>,
     buf: &[u8],
     start: usize,
@@ -46,7 +57,8 @@ fn count_hits(
     (at(o), count, NO_KEY)
 }
 
-pub(crate) struct CountSink<'e> {
+/// `V3` as for the encode sink.
+pub(crate) struct CountSink<'e, const V3: bool> {
     pub(crate) engine: &'e Engine<'e>,
     pub(crate) home: HomeProbe<'e>,
     pub(crate) count: usize,
@@ -54,7 +66,7 @@ pub(crate) struct CountSink<'e> {
     pub(crate) batch: Batch,
 }
 
-impl CountSink<'_> {
+impl<const V3: bool> CountSink<'_, V3> {
     /// The count, with the waiting misses resolved.
     pub(crate) fn finish(mut self) -> usize {
         if let Some(m) = self.batch.pending() {
@@ -96,7 +108,7 @@ fn count_miss(engine: &Engine<'_>, piece: &[u8], key: (u64, u64)) -> usize {
     }
 }
 
-impl PieceSink for CountSink<'_> {
+impl<const V3: bool> PieceSink for CountSink<'_, V3> {
     #[inline(always)]
     fn window(&mut self) {}
 
@@ -106,7 +118,7 @@ impl PieceSink for CountSink<'_> {
     fn pieces(&mut self, buf: &[u8], start: usize, offs: &[u16]) {
         let mut i = 0;
         while i + 1 < offs.len() {
-            let (at, count, key) = count_hits(self.home, buf, start, offs, i, self.count);
+            let (at, count, key) = count_hits::<V3>(self.home, buf, start, offs, i, self.count);
             self.count = count;
             i = at;
             if i + 1 < offs.len() {

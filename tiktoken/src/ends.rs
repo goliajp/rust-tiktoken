@@ -3,7 +3,7 @@
 use crate::CoreBpe;
 use crate::encode_loop::{Engine, NO_KEY, WINDOW_MIN, id_capacity, window_dispatch};
 use crate::ends_sink::EndsSink;
-use crate::pretokenize::PreTokenizer;
+use crate::pretokenize::{PreTokenizer, WindowKind};
 use crate::vocab::{FAST_KEY_MAX, KEY_READ, key_in, key_of};
 
 impl CoreBpe {
@@ -116,12 +116,50 @@ impl Engine<'_> {
         if text.len() < WINDOW_MIN {
             return self.short_ends(text, ids, ends, base);
         }
-        let mut sink = EndsSink::new(self, ids, ends, base, id_capacity(text));
-        match self.pre.window_kind() {
-            Some(kind) => window_dispatch(self.pre, kind, text, &mut sink),
-            None => self.scalar_ends(text, &mut sink),
+        let Some(kind) = self.pre.window_kind() else {
+            let mut sink = EndsSink::<false>::new(self, ids, ends, base, id_capacity(text));
+            self.scalar_ends(text, &mut sink);
+            return sink.finish();
+        };
+        #[cfg(target_arch = "x86_64")]
+        if crate::cpu::v3() {
+            // SAFETY: the CPU has the features
+            return unsafe { self.ends_windows_v3(kind, text, ids, ends, base) };
         }
+        self.ends_windows::<false>(kind, text, ids, ends, base);
+    }
+
+    #[inline(always)]
+    fn ends_windows<const V3: bool>(
+        &self,
+        kind: WindowKind,
+        text: &str,
+        ids: &mut Vec<u32>,
+        ends: &mut Vec<usize>,
+        base: usize,
+    ) {
+        let mut sink = EndsSink::<V3>::new(self, ids, ends, base, id_capacity(text));
+        window_dispatch(self.pre, kind, text, &mut sink);
         sink.finish();
+    }
+
+    /// [`ends_windows`](Self::ends_windows) compiled for x86-64-v3.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must support the features.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,bmi1,bmi2,lzcnt,popcnt")]
+    #[inline(never)]
+    unsafe fn ends_windows_v3(
+        &self,
+        kind: WindowKind,
+        text: &str,
+        ids: &mut Vec<u32>,
+        ends: &mut Vec<usize>,
+        base: usize,
+    ) {
+        self.ends_windows::<true>(kind, text, ids, ends, base);
     }
 
     /// A text shorter than [`WINDOW_MIN`]: it has at most one id per byte,
@@ -183,7 +221,7 @@ impl Engine<'_> {
         }
     }
 
-    fn scalar_ends(&self, text: &str, sink: &mut EndsSink<'_, '_>) {
+    fn scalar_ends(&self, text: &str, sink: &mut EndsSink<'_, '_, false>) {
         let bytes = text.as_bytes();
         let wide = bytes.len() >= KEY_READ;
         let mut pos = 0;

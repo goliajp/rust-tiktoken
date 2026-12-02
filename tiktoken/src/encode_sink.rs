@@ -75,43 +75,22 @@ fn grow(out: &mut Vec<u32>, len: usize, need: usize) {
     out.reserve(need.max(len / 2));
 }
 
-/// Writes the ids of consecutive pieces `offs[i]..offs[i + 1]` from `i` on
-/// while the table answers them (a token, or a derived entry of up to three
-/// ids), after `len` ids at `ptr`. Stops at the first piece it does not
-/// answer, and returns that piece's index (`offs.len() - 1` when all are
-/// done), the new length, the piece's key and its entry if it has one. A
-/// leaf, so the loop keeps everything in registers.
-#[inline(never)]
-fn encode_hits(
-    home: HomeProbe<'_>,
-    buf: &[u8],
-    start: usize,
-    offs: &[u16],
-    i: usize,
-    ptr: *mut u32,
-    len: usize,
-) -> (usize, usize, (u64, u64), Option<Entry>) {
-    hits(home, buf, start, offs, i, ptr, len)
-}
-
-/// [`encode_hits`] compiled for x86-64-v3.
-///
-/// # Safety
-///
-/// The CPU must support the features.
-#[cfg(target_arch = "x86_64")]
-#[target_feature(enable = "avx2,bmi1,bmi2,lzcnt,popcnt")]
-#[inline(never)]
-unsafe fn encode_hits_v3(
-    home: HomeProbe<'_>,
-    buf: &[u8],
-    start: usize,
-    offs: &[u16],
-    i: usize,
-    ptr: *mut u32,
-    len: usize,
-) -> (usize, usize, (u64, u64), Option<Entry>) {
-    hits(home, buf, start, offs, i, ptr, len)
+crate::cpu::leaf! {
+    /// Writes the ids of consecutive pieces `offs[i]..offs[i + 1]` from `i` on
+    /// while the table answers them (a token, or a derived entry of up to three
+    /// ids), after `len` ids at `ptr`. Stops at the first piece it does not
+    /// answer, and returns that piece's index (`offs.len() - 1` when all are
+    /// done), the new length, the piece's key and its entry if it has one. A
+    /// leaf, so the loop keeps everything in registers.
+    fn encode_hits = hits(
+        home: HomeProbe<'_>,
+        buf: &[u8],
+        start: usize,
+        offs: &[u16],
+        i: usize,
+        ptr: *mut u32,
+        len: usize,
+    ) -> (usize, usize, (u64, u64), Option<Entry>)
 }
 
 #[inline(always)]
@@ -311,7 +290,8 @@ impl<const V3: bool> PieceSink for EncodeSink<'_, '_, V3> {
             }
             let end = i + left.min((self.cap - self.len) / 3);
             let batch = &offs[..=end];
-            let (at, len, key, entry) = self.hits(buf, start, batch, i);
+            let (at, len, key, entry) =
+                encode_hits::<V3>(self.home, buf, start, batch, i, self.ptr, self.len);
             self.len = len;
             i = at;
             if i < end {
@@ -370,22 +350,6 @@ impl<const V3: bool> PieceSink for EncodeSink<'_, '_, V3> {
 }
 
 impl<const V3: bool> EncodeSink<'_, '_, V3> {
-    #[inline(always)]
-    fn hits(
-        &self,
-        buf: &[u8],
-        start: usize,
-        offs: &[u16],
-        i: usize,
-    ) -> (usize, usize, (u64, u64), Option<Entry>) {
-        #[cfg(target_arch = "x86_64")]
-        if V3 {
-            // SAFETY: a `V3` sink is only made on CPUs with the features
-            return unsafe { encode_hits_v3(self.home, buf, start, offs, i, self.ptr, self.len) };
-        }
-        encode_hits(self.home, buf, start, offs, i, self.ptr, self.len)
-    }
-
     #[inline(always)]
     fn long(&mut self, ids: LongIds<'_>) {
         let n = ids.len();

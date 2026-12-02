@@ -15,7 +15,8 @@ use crate::vocab::{
     Entry, Home, HomeProbe, LONG_KEY_MAX, LongIds, Vocab, copy_ids, each_in_blocks,
 };
 
-pub(crate) struct EndsSink<'e, 'v> {
+/// `V3` as for the encode sink.
+pub(crate) struct EndsSink<'e, 'v, const V3: bool> {
     engine: &'e Engine<'e>,
     home: HomeProbe<'e>,
     ids: &'v mut Vec<u32>,
@@ -30,7 +31,7 @@ pub(crate) struct EndsSink<'e, 'v> {
     at: usize,
 }
 
-impl<'e, 'v> EndsSink<'e, 'v> {
+impl<'e, 'v, const V3: bool> EndsSink<'e, 'v, V3> {
     /// Ends are written as `base` plus the offset in the text; room for
     /// `cap` ids and ends is made up front.
     pub(crate) fn new(
@@ -281,17 +282,32 @@ unsafe fn entry_ends(vocab: &Vocab, e: Entry, ep: *mut usize, at: usize, end: us
     }
 }
 
-/// Writes the ids and ends of consecutive pieces `offs[i]..offs[i + 1]`
-/// from `i` on while the table answers them with a token or an inline
-/// entry, after `n` ids at `ip` and ends at `ep`; a buffer offset `x` is the
-/// text offset `x + delta`. Stops at the first piece it does not answer, and
-/// returns that piece's index (`offs.len() - 1` when all are done), the new
-/// count, the piece's key and its entry if it has one. A leaf, so the loop
-/// keeps everything in registers; pointers rather than indices, and each
-/// piece's end carried over as the next one's start.
+crate::cpu::leaf! {
+    /// Writes the ids and ends of consecutive pieces `offs[i]..offs[i + 1]`
+    /// from `i` on while the table answers them with a token or an inline
+    /// entry, after `n` ids at `ip` and ends at `ep`; a buffer offset `x` is the
+    /// text offset `x + delta`. Stops at the first piece it does not answer, and
+    /// returns that piece's index (`offs.len() - 1` when all are done), the new
+    /// count, the piece's key and its entry if it has one. A leaf, so the loop
+    /// keeps everything in registers; pointers rather than indices, and each
+    /// piece's end carried over as the next one's start.
+    fn ends_hits = hits(
+        vocab: &Vocab,
+        home: HomeProbe<'_>,
+        buf: &[u8],
+        start: usize,
+        offs: &[u16],
+        i: usize,
+        ip: *mut u32,
+        ep: *mut usize,
+        n: usize,
+        delta: usize,
+    ) -> (usize, usize, (u64, u64), Option<Entry>)
+}
+
 #[allow(clippy::too_many_arguments)]
-#[inline(never)]
-fn ends_hits(
+#[inline(always)]
+fn hits(
     vocab: &Vocab,
     home: HomeProbe<'_>,
     buf: &[u8],
@@ -360,7 +376,7 @@ fn ends_hits(
     (i, n, NO_KEY, None)
 }
 
-impl PieceSink for EndsSink<'_, '_> {
+impl<const V3: bool> PieceSink for EndsSink<'_, '_, V3> {
     #[inline(always)]
     fn window(&mut self) {
         if self.room - self.n < ROOM {
@@ -383,7 +399,7 @@ impl PieceSink for EndsSink<'_, '_> {
             }
             let stop = i + left.min((self.room - self.n) / 3);
             let batch = &offs[..=stop];
-            let (at, n, key, entry) = ends_hits(
+            let (at, n, key, entry) = ends_hits::<V3>(
                 vocab, home, buf, start, batch, i, self.ip, self.ep, self.n, delta,
             );
             i = at;
