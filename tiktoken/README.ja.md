@@ -63,6 +63,28 @@ o200k_base の処理速度は単一スレッドで tiktoken-rs の 12〜72 倍�
 - 表の toks の値は、テキスト全体のキャッシュを無効にして測定したもの。有効にすると、同じテキストには保存済みの結果を返すため、tiktoken で再エンコードする場合の 8〜20 倍速い（13 バイトを超える入力）。tiktoken で同じ用途に使えるのが [`CoreBpe::memo`](#同じテキストの再利用)。今回のコーパス（cl100k と o200k）では、保存済みの ID 列をそのまま返すと toks のキャッシュの 1.4〜8 倍の速度になる。toks と同様に ID 列をバッファにコピーする場合は、45 KB で 7% 遅く、13 バイトで 7 倍速い
 - ほかに測定した実装（tiktoken-rs、tokensim、riptoken、kitoken、basetenkenizer、Hugging Face tokenizers 0.23）では、どの入力でも tiktoken の 3.8 倍以上の時間がかかった。Hugging Face 0.23 と kitoken は Rust ソースで ID 列が一致しなかったため、その入力を測定から除いた。Python からのみ呼び出せる Gigatoken の処理時間は、呼び出しのオーバーヘッドを含めて tiktoken の 1.5〜10 倍
 
+#### x86-64 での比較（Intel Core i7-10700K、Linux、単一スレッド、cl100k_base、`encode`）
+
+測定環境と ID 列の確認方法は前の表と同じで、`tiktoken` は 5.7.4 です。数値は 2026-12-03 に 2 回測定した中央値です。toks はテキスト全体のキャッシュを無効にして測定しました。
+
+| コーパス | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 |
+|---|---|---|---|---|---|---|
+| 短文（13 B）| **40 ns** | 125 ns | 206 ns | 71 ns | 48 ns | **40 ns** |
+| 中程度の長さの文章（900 B）| **838 ns** | 1.4 µs | 1.9 µs | 1.1 µs | 1.6 µs | 1.9 µs |
+| 英語の文章（45 KB）| **36.2 µs** | 61.0 µs | 80.4 µs | 52.8 µs | 76.0 µs | 92.3 µs |
+| 中国語の文章（4.3 KB）| **3.1 µs** | 14.1 µs | 8.7 µs | 17.6 µs | 21.3 µs | 27.2 µs |
+| 日本語の文章（4.6 KB）| **2.7 µs** | 27.7 µs | 7.6 µs | 25.2 µs | 29.7 µs | 51.7 µs |
+| CJK 混在 ×50（4.5 KB）| **4.2 µs** | 8.3 µs | 11.8 µs | 23.4 µs | 26.6 µs | 33.1 µs |
+| 繰り返しのない敵対的 CJK 入力（3.9 KB）| **4.6 µs** | 10.1 µs | 12.8 µs | 29.1 µs | 46.6 µs | 75.8 µs |
+| コード（3.9 KB）| **3.5 µs** | 7.0 µs | 8.7 µs | 4.8 µs | 8.4 µs | 10.8 µs |
+| 英語の書籍（200 KB）| 304 µs | 379 µs | 552 µs | **287 µs** | 506 µs | 1,440 µs |
+| Rust ソース（100 KB）| **151 µs** | 191 µs | 293 µs | 153 µs | 300 µs | 634 µs |
+
+- 一部の入力では toks のほうが速い。表の書籍では、toks の処理時間が tiktoken より 6% 短い。初めて処理するテキストでは、敵対的コーパスで 26〜30%、900 バイトで 10% 短い。o200k で初めて処理する場合、900 バイトでは tiktoken の半分未満、書籍とコードでは 7〜13% 短い。それ以外の条件では、書籍と Rust ソースでの両者の差は 7% 以内
+- 13 バイトの短文では magi-tokenizer と同じ速度。初回の呼び出しでは magi-tokenizer の処理時間が 21〜26% 短い。o200k で 900 バイトを初めて処理する場合は、magi-tokenizer が 19%、fastokens が 6% 短い
+- 表の各入力で、tiktoken の処理速度は fastokens の 1.25〜10 倍。`bench-compare` での測定では tiktoken-rs 0.12 の 31〜83 倍
+- 既定のスレッド数で処理済みのテキストを再び処理する場合は、すべての入力で tiktoken が最速
+
 #### ブラウザでの比較（Apple M6 Mac mini、Chromium）
 
 `web/` で `npm run bench` を実行し、この crate の wasm 版を、別の wasm トークナイザーおよび主要な JavaScript トークナイザー 2 種と比較しました。各列は `encode` の処理時間です。

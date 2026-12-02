@@ -85,6 +85,33 @@ only the x86-64 code).
   and kitoken produced different ids on the Rust source, which is not timed). Gigatoken,
   callable only from Python, was 1.5–10x slower including the call overhead.
 
+#### On x86-64 — Intel Core i7-10700K, Linux, one thread, cl100k_base, `encode`
+
+The same harness and the same check, with 5.7.4. Medians of 2 runs on 2026-12-03;
+toks runs without its whole-text memo.
+
+| Corpus | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 |
+|---|---|---|---|---|---|---|
+| short (13 B) | **40 ns** | 125 ns | 206 ns | 71 ns | 48 ns | **40 ns** |
+| medium (900 B) | **838 ns** | 1.4 µs | 1.9 µs | 1.1 µs | 1.6 µs | 1.9 µs |
+| English prose (45 KB) | **36.2 µs** | 61.0 µs | 80.4 µs | 52.8 µs | 76.0 µs | 92.3 µs |
+| Chinese prose (4.3 KB) | **3.1 µs** | 14.1 µs | 8.7 µs | 17.6 µs | 21.3 µs | 27.2 µs |
+| Japanese prose (4.6 KB) | **2.7 µs** | 27.7 µs | 7.6 µs | 25.2 µs | 29.7 µs | 51.7 µs |
+| mixed CJK ×50 (4.5 KB) | **4.2 µs** | 8.3 µs | 11.8 µs | 23.4 µs | 26.6 µs | 33.1 µs |
+| adversarial CJK, no repeats (3.9 KB) | **4.6 µs** | 10.1 µs | 12.8 µs | 29.1 µs | 46.6 µs | 75.8 µs |
+| code (3.9 KB) | **3.5 µs** | 7.0 µs | 8.7 µs | 4.8 µs | 8.4 µs | 10.8 µs |
+| English book (200 KB) | 304 µs | 379 µs | 552 µs | **287 µs** | 506 µs | 1,440 µs |
+| Rust source (100 KB) | **151 µs** | 191 µs | 293 µs | 153 µs | 300 µs | 634 µs |
+
+- **Where toks is faster**: 6% on the book here. The first time a text is seen it also
+  takes 26–30% less time on the adversarial CJK corpus, and 10% less on 900 bytes; with
+  o200k, less than half the time on 900 bytes and 7–13% less on the book and on code.
+  On the book and the Rust source both are otherwise within 7% of each other.
+- **Short text**: magi-tokenizer ties on 13 bytes and takes 21–26% less time on its
+  first call; with o200k it also takes 19% less, and fastokens 6% less, on 900 bytes the first time.
+- **fastokens** is 1.25–10x slower on these rows, tiktoken-rs 0.12 31–83x (`bench-compare`).
+- With default threads this crate is the fastest on every row for texts seen before.
+
 #### In the browser — Apple M6 Mac mini, Chromium
 
 `npm run bench` in `web/` — this crate compiled to wasm, against another wasm

@@ -63,6 +63,28 @@ tiktoken 是速度最快的 Rust BPE 分词器。在 Apple M6 上，原生编码
 - 表中 toks 的成绩使用了关闭全文缓存的配置。启用缓存后，toks 再次处理相同文本时会直接返回已有结果，输入超过 13 字节时速度是本库重新编码的 8〜20 倍。本库的 [`CoreBpe::memo`](#重复文本) 也支持全文缓存。在这组语料上使用 cl100k 和 o200k 时，直接返回缓存的 ID，速度是 toks 全文缓存的 1.4〜8 倍。如果和 toks 一样将 ID 复制到缓冲区，本库处理 45 KB 文本时比 toks 慢 7%，处理 13 字节文本时速度是 toks 的 7 倍，其他结果介于两者之间
 - 测试还涵盖 tiktoken-rs、tokensim、riptoken、kitoken、basetenkenizer 和 Hugging Face tokenizers 0.23。在每项有计时结果的测试中，本库的速度至少是这些库的 3.8 倍。Hugging Face 0.23 和 kitoken 处理 Rust 源码时输出的 ID 不一致，因此这项测试没有记录两者的耗时。Gigatoken 只能从 Python 调用，计入调用开销后，本库的速度是它的 1.5〜10 倍
 
+#### x86-64 上的单线程 `encode` 耗时（Intel Core i7-10700K，Linux，cl100k_base）
+
+测试程序和核对方式与上一节相同，`tiktoken` 是 5.7.4 版。表中耗时取 2026-12-03 两次测量的中位数，toks 关闭了全文缓存。
+
+| 语料 | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 |
+|---|---|---|---|---|---|---|
+| 短文本（13 B）| **40 ns** | 125 ns | 206 ns | 71 ns | 48 ns | **40 ns** |
+| 中等文本（900 B）| **838 ns** | 1.4 µs | 1.9 µs | 1.1 µs | 1.6 µs | 1.9 µs |
+| 英文文章（45 KB）| **36.2 µs** | 61.0 µs | 80.4 µs | 52.8 µs | 76.0 µs | 92.3 µs |
+| 中文文章（4.3 KB）| **3.1 µs** | 14.1 µs | 8.7 µs | 17.6 µs | 21.3 µs | 27.2 µs |
+| 日文文章（4.6 KB）| **2.7 µs** | 27.7 µs | 7.6 µs | 25.2 µs | 29.7 µs | 51.7 µs |
+| CJK 混排 ×50（4.5 KB）| **4.2 µs** | 8.3 µs | 11.8 µs | 23.4 µs | 26.6 µs | 33.1 µs |
+| 无重复片段的 CJK 对抗语料（3.9 KB）| **4.6 µs** | 10.1 µs | 12.8 µs | 29.1 µs | 46.6 µs | 75.8 µs |
+| 代码（3.9 KB）| **3.5 µs** | 7.0 µs | 8.7 µs | 4.8 µs | 8.4 µs | 10.8 µs |
+| 英文书籍（200 KB）| 304 µs | 379 µs | 552 µs | **287 µs** | 506 µs | 1,440 µs |
+| Rust 源码（100 KB）| **151 µs** | 191 µs | 293 µs | 153 µs | 300 µs | 634 µs |
+
+- toks 在部分测试中更快。表中英文书籍一项，toks 的耗时比本库少 6%。首次处理某个文本时，toks 处理对抗语料的耗时少 26%〜30%，处理 900 字节文本的耗时少 10%。使用 o200k 首次处理时，toks 处理 900 字节文本的耗时不到本库的一半，处理英文书籍和代码的耗时少 7%〜13%。除此之外，两者处理英文书籍和 Rust 源码的耗时相差不超过 7%
+- 编码 13 字节的字符串时，magi-tokenizer 与本库耗时相同，首次调用的耗时比本库少 21%〜26%。使用 o200k 首次处理 900 字节文本时，magi-tokenizer 的耗时比本库少 19%，fastokens 少 6%
+- 在表中各项测试里，本库的速度是 fastokens 的 1.25〜10 倍。用 `bench-compare` 测量时，本库的速度是 tiktoken-rs 0.12 的 31〜83 倍
+- 使用默认线程数再次处理相同文本时，本库在每一项测试中都最快
+
 #### 浏览器性能（Apple M6 Mac mini，Chromium）
 
 在 `web/` 目录运行 `npm run bench`，即可比较本 crate 的 wasm 版本、另一款 wasm 分词器和两款主流 JavaScript 分词器。表中各列均为 `encode` 的耗时。
