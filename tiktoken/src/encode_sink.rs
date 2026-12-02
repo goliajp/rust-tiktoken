@@ -21,7 +21,10 @@ pub(crate) const ROOM: usize = 64 + 2;
 /// The out-of-line paths take the fields by value rather than `&mut self`,
 /// so that the sink does not escape and its fields stay in registers in the
 /// piece loop.
-pub(crate) struct EncodeSink<'e, 'v> {
+///
+/// `V3` sinks run inside code compiled for x86-64-v3, and only on CPUs that
+/// have it; their leaf loop is compiled for it too.
+pub(crate) struct EncodeSink<'e, 'v, const V3: bool> {
     engine: &'e Engine<'e>,
     home: HomeProbe<'e>,
     out: &'v mut Vec<u32>,
@@ -32,7 +35,7 @@ pub(crate) struct EncodeSink<'e, 'v> {
     batch: Batch,
 }
 
-impl<'e, 'v> EncodeSink<'e, 'v> {
+impl<'e, 'v, const V3: bool> EncodeSink<'e, 'v, V3> {
     pub(crate) fn new(engine: &'e Engine<'e>, out: &'v mut Vec<u32>) -> Self {
         out.reserve(ROOM);
         Self {
@@ -80,6 +83,39 @@ fn grow(out: &mut Vec<u32>, len: usize, need: usize) {
 /// leaf, so the loop keeps everything in registers.
 #[inline(never)]
 fn encode_hits(
+    home: HomeProbe<'_>,
+    buf: &[u8],
+    start: usize,
+    offs: &[u16],
+    i: usize,
+    ptr: *mut u32,
+    len: usize,
+) -> (usize, usize, (u64, u64), Option<Entry>) {
+    hits(home, buf, start, offs, i, ptr, len)
+}
+
+/// [`encode_hits`] compiled for x86-64-v3.
+///
+/// # Safety
+///
+/// The CPU must support the features.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,bmi1,bmi2,lzcnt,popcnt")]
+#[inline(never)]
+unsafe fn encode_hits_v3(
+    home: HomeProbe<'_>,
+    buf: &[u8],
+    start: usize,
+    offs: &[u16],
+    i: usize,
+    ptr: *mut u32,
+    len: usize,
+) -> (usize, usize, (u64, u64), Option<Entry>) {
+    hits(home, buf, start, offs, i, ptr, len)
+}
+
+#[inline(always)]
+fn hits(
     home: HomeProbe<'_>,
     buf: &[u8],
     start: usize,
@@ -249,7 +285,7 @@ fn encode_unheld(
     out.len()
 }
 
-impl PieceSink for EncodeSink<'_, '_> {
+impl<const V3: bool> PieceSink for EncodeSink<'_, '_, V3> {
     #[inline(always)]
     fn window(&mut self) {
         if self.cap - self.len < ROOM {
@@ -275,8 +311,7 @@ impl PieceSink for EncodeSink<'_, '_> {
             }
             let end = i + left.min((self.cap - self.len) / 3);
             let batch = &offs[..=end];
-            let (at, len, key, entry) =
-                encode_hits(self.home, buf, start, batch, i, self.ptr, self.len);
+            let (at, len, key, entry) = self.hits(buf, start, batch, i);
             self.len = len;
             i = at;
             if i < end {
@@ -334,7 +369,23 @@ impl PieceSink for EncodeSink<'_, '_> {
     }
 }
 
-impl EncodeSink<'_, '_> {
+impl<const V3: bool> EncodeSink<'_, '_, V3> {
+    #[inline(always)]
+    fn hits(
+        &self,
+        buf: &[u8],
+        start: usize,
+        offs: &[u16],
+        i: usize,
+    ) -> (usize, usize, (u64, u64), Option<Entry>) {
+        #[cfg(target_arch = "x86_64")]
+        if V3 {
+            // SAFETY: a `V3` sink is only made on CPUs with the features
+            return unsafe { encode_hits_v3(self.home, buf, start, offs, i, self.ptr, self.len) };
+        }
+        encode_hits(self.home, buf, start, offs, i, self.ptr, self.len)
+    }
+
     #[inline(always)]
     fn long(&mut self, ids: LongIds<'_>) {
         let n = ids.len();
