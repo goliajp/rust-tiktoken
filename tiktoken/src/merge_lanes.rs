@@ -23,92 +23,13 @@ pub(crate) const LANE_MAX: usize = 15;
 
 const LANES: usize = 8;
 
-#[cfg(target_arch = "aarch64")]
-mod ranks {
-    use std::arch::aarch64::*;
-
-    /// Sixteen ranks, written one at a time and read four at a time.
-    #[derive(Clone, Copy)]
-    #[repr(C, align(64))]
-    pub(super) struct Ranks([u32; 16]);
-
-    impl Ranks {
-        #[inline(always)]
-        pub(super) fn new(r: &[u32; 16]) -> Self {
-            Self(*r)
-        }
-
-        /// The leftmost lowest rank and its position.
-        #[inline(always)]
-        pub(super) fn min_pos(&self) -> (usize, u32) {
-            let p = self.0.as_ptr();
-            // SAFETY: four loads of four lanes from a 16-lane array
-            unsafe {
-                let (a, b, c, d) = (
-                    vld1q_u32(p),
-                    vld1q_u32(p.add(4)),
-                    vld1q_u32(p.add(8)),
-                    vld1q_u32(p.add(12)),
-                );
-                let m = vminvq_u32(vminq_u32(vminq_u32(a, b), vminq_u32(c, d)));
-                let mv = vdupq_n_u32(m);
-                let ab = vcombine_u16(vmovn_u32(vceqq_u32(a, mv)), vmovn_u32(vceqq_u32(b, mv)));
-                let cd = vcombine_u16(vmovn_u32(vceqq_u32(c, mv)), vmovn_u32(vceqq_u32(d, mv)));
-                let bytes = vcombine_u8(vmovn_u16(ab), vmovn_u16(cd));
-                // four bits per lane
-                let nib = vshrn_n_u16(vreinterpretq_u16_u8(bytes), 4);
-                let mask = vget_lane_u64(vreinterpret_u64_u8(nib), 0);
-                ((mask.trailing_zeros() / 4) as usize & 15, m)
-            }
-        }
-
-        /// Set rank `j` to none, then `k` to `rk`, then `p` to `rp`.
-        #[inline(always)]
-        pub(super) fn set(&mut self, j: usize, k: usize, rk: u32, p: usize, rp: u32) {
-            self.0[j & 15] = u32::MAX;
-            self.0[k & 15] = rk;
-            self.0[p & 15] = rp;
-        }
-    }
-}
-
-#[cfg(not(target_arch = "aarch64"))]
-mod ranks {
-    /// Sixteen ranks; the portable form of the vector one.
-    #[derive(Clone, Copy)]
-    pub(super) struct Ranks([u32; 16]);
-
-    impl Ranks {
-        #[inline(always)]
-        pub(super) fn new(r: &[u32; 16]) -> Self {
-            Self(*r)
-        }
-
-        #[inline(always)]
-        pub(super) fn min_pos(&self) -> (usize, u32) {
-            let m = self.0.iter().fold(u32::MAX, |a, &b| a.min(b));
-            let mask = self
-                .0
-                .iter()
-                .enumerate()
-                .fold(0u32, |acc, (i, &r)| acc | ((r == m) as u32) << i);
-            (mask.trailing_zeros() as usize & 15, m)
-        }
-
-        #[inline(always)]
-        pub(super) fn set(&mut self, j: usize, k: usize, rk: u32, p: usize, rp: u32) {
-            self.0[j] = u32::MAX;
-            self.0[k] = rk;
-            self.0[p] = rp;
-        }
-    }
-}
-
-use ranks::Ranks;
+#[path = "merge_ranks.rs"]
+mod ranks;
+use ranks::RankSet;
 
 #[derive(Clone, Copy)]
-struct Lane {
-    ranks: Ranks,
+struct Lane<R> {
+    ranks: R,
     // id of the part starting at each position; NO_ID at the sentinels
     ids: [u32; 32],
     // bit i: a part starts at position i (bit 0 and bit n + 1: sentinels)
@@ -116,7 +37,7 @@ struct Lane {
     n: u32,
 }
 
-impl Lane {
+impl<R: RankSet> Lane<R> {
     #[inline(always)]
     fn new(piece: &[u8], vocab: &Vocab) -> Self {
         let n = piece.len();
@@ -133,7 +54,7 @@ impl Lane {
             rank[i + 1] = if i + 1 < n { r } else { u32::MAX };
         }
         Self {
-            ranks: Ranks::new(&rank),
+            ranks: R::new(&rank),
             ids,
             starts: (1u32 << (n + 2)) - 1,
             n: n as u32,
@@ -181,10 +102,45 @@ pub(crate) fn merge_by_id(
     out: &mut [[u32; 16]],
     counts: &mut [u8],
 ) {
+    #[cfg(target_arch = "x86_64")]
+    if crate::cpu::v3() {
+        // SAFETY: the CPU has the features
+        unsafe { merge_v3(pieces, vocab, splits, out, counts) };
+        return;
+    }
+    merge::<ranks::Ranks>(pieces, vocab, splits, out, counts);
+}
+
+/// [`merge`] compiled for x86-64-v3 as a whole: the steps are mostly bit
+/// scans and shifts, which the baseline does in more instructions.
+///
+/// # Safety
+///
+/// The CPU must support the features.
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,bmi1,bmi2,lzcnt,popcnt")]
+unsafe fn merge_v3(
+    pieces: &[&[u8]],
+    vocab: &Vocab,
+    splits: &Splits,
+    out: &mut [[u32; 16]],
+    counts: &mut [u8],
+) {
+    merge::<ranks::Avx2Ranks>(pieces, vocab, splits, out, counts);
+}
+
+#[inline(always)]
+fn merge<R: RankSet>(
+    pieces: &[&[u8]],
+    vocab: &Vocab,
+    splits: &Splits,
+    out: &mut [[u32; 16]],
+    counts: &mut [u8],
+) {
     let total = pieces.len();
     let first = total.min(LANES);
     let idle = Lane {
-        ranks: Ranks::new(&[u32::MAX; 16]),
+        ranks: R::new(&[u32::MAX; 16]),
         ids: [NO_ID; 32],
         starts: 0,
         n: 0,

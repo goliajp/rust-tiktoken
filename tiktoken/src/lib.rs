@@ -57,6 +57,7 @@
 
 mod bpe;
 mod count_sink;
+mod cpu;
 mod cut;
 mod decode;
 mod encode_loop;

@@ -21,7 +21,10 @@ pub(crate) const ROOM: usize = 64 + 2;
 /// The out-of-line paths take the fields by value rather than `&mut self`,
 /// so that the sink does not escape and its fields stay in registers in the
 /// piece loop.
-pub(crate) struct EncodeSink<'e, 'v> {
+///
+/// `V3` sinks run inside code compiled for x86-64-v3, and only on CPUs that
+/// have it; their leaf loop is compiled for it too.
+pub(crate) struct EncodeSink<'e, 'v, const V3: bool> {
     engine: &'e Engine<'e>,
     home: HomeProbe<'e>,
     out: &'v mut Vec<u32>,
@@ -32,7 +35,7 @@ pub(crate) struct EncodeSink<'e, 'v> {
     batch: Batch,
 }
 
-impl<'e, 'v> EncodeSink<'e, 'v> {
+impl<'e, 'v, const V3: bool> EncodeSink<'e, 'v, V3> {
     pub(crate) fn new(engine: &'e Engine<'e>, out: &'v mut Vec<u32>) -> Self {
         out.reserve(ROOM);
         Self {
@@ -72,14 +75,26 @@ fn grow(out: &mut Vec<u32>, len: usize, need: usize) {
     out.reserve(need.max(len / 2));
 }
 
-/// Writes the ids of consecutive pieces `offs[i]..offs[i + 1]` from `i` on
-/// while the table answers them (a token, or a derived entry of up to three
-/// ids), after `len` ids at `ptr`. Stops at the first piece it does not
-/// answer, and returns that piece's index (`offs.len() - 1` when all are
-/// done), the new length, the piece's key and its entry if it has one. A
-/// leaf, so the loop keeps everything in registers.
-#[inline(never)]
-fn encode_hits(
+crate::cpu::leaf! {
+    /// Writes the ids of consecutive pieces `offs[i]..offs[i + 1]` from `i` on
+    /// while the table answers them (a token, or a derived entry of up to three
+    /// ids), after `len` ids at `ptr`. Stops at the first piece it does not
+    /// answer, and returns that piece's index (`offs.len() - 1` when all are
+    /// done), the new length, the piece's key and its entry if it has one. A
+    /// leaf, so the loop keeps everything in registers.
+    fn encode_hits = hits(
+        home: HomeProbe<'_>,
+        buf: &[u8],
+        start: usize,
+        offs: &[u16],
+        i: usize,
+        ptr: *mut u32,
+        len: usize,
+    ) -> (usize, usize, (u64, u64), Option<Entry>)
+}
+
+#[inline(always)]
+fn hits(
     home: HomeProbe<'_>,
     buf: &[u8],
     start: usize,
@@ -249,7 +264,7 @@ fn encode_unheld(
     out.len()
 }
 
-impl PieceSink for EncodeSink<'_, '_> {
+impl<const V3: bool> PieceSink for EncodeSink<'_, '_, V3> {
     #[inline(always)]
     fn window(&mut self) {
         if self.cap - self.len < ROOM {
@@ -276,7 +291,7 @@ impl PieceSink for EncodeSink<'_, '_> {
             let end = i + left.min((self.cap - self.len) / 3);
             let batch = &offs[..=end];
             let (at, len, key, entry) =
-                encode_hits(self.home, buf, start, batch, i, self.ptr, self.len);
+                encode_hits::<V3>(self.home, buf, start, batch, i, self.ptr, self.len);
             self.len = len;
             i = at;
             if i < end {
@@ -334,7 +349,7 @@ impl PieceSink for EncodeSink<'_, '_> {
     }
 }
 
-impl EncodeSink<'_, '_> {
+impl<const V3: bool> EncodeSink<'_, '_, V3> {
     #[inline(always)]
     fn long(&mut self, ids: LongIds<'_>) {
         let n = ids.len();

@@ -75,12 +75,36 @@ impl Engine<'_> {
         if text.len() >= WINDOW_MIN
             && let Some(kind) = self.pre.window_kind()
         {
-            let mut sink = EncodeSink::new(self, out);
-            window_dispatch(self.pre, kind, text, &mut sink);
-            sink.finish();
+            #[cfg(target_arch = "x86_64")]
+            if crate::cpu::v3() {
+                // SAFETY: the CPU has the features
+                unsafe { self.encode_windows_v3(kind, text, out) };
+                return;
+            }
+            self.encode_windows::<false>(kind, text, out);
             return;
         }
         self.encode_scalar(text, out);
+    }
+
+    #[inline(always)]
+    fn encode_windows<const V3: bool>(&self, kind: WindowKind, text: &str, out: &mut Vec<u32>) {
+        let mut sink = EncodeSink::<V3>::new(self, out);
+        window_dispatch(self.pre, kind, text, &mut sink);
+        sink.finish();
+    }
+
+    /// [`encode_windows`](Self::encode_windows) compiled for x86-64-v3: the
+    /// window rules are 64-bit mask arithmetic and bit scans throughout.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must support the features.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,bmi1,bmi2,lzcnt,popcnt")]
+    #[inline(never)]
+    unsafe fn encode_windows_v3(&self, kind: WindowKind, text: &str, out: &mut Vec<u32>) {
+        self.encode_windows::<true>(kind, text, out);
     }
 
     #[inline]
@@ -88,16 +112,38 @@ impl Engine<'_> {
         if text.len() >= WINDOW_MIN
             && let Some(kind) = self.pre.window_kind()
         {
-            let mut sink = CountSink {
-                engine: self,
-                home: self.vocab.home_probe(),
-                count: 0,
-                batch: Batch::new(),
-            };
-            window_dispatch(self.pre, kind, text, &mut sink);
-            return sink.finish();
+            #[cfg(target_arch = "x86_64")]
+            if crate::cpu::v3() {
+                // SAFETY: the CPU has the features
+                return unsafe { self.count_windows_v3(kind, text) };
+            }
+            return self.count_windows::<false>(kind, text);
         }
         self.count_scalar(text)
+    }
+
+    #[inline(always)]
+    fn count_windows<const V3: bool>(&self, kind: WindowKind, text: &str) -> usize {
+        let mut sink = CountSink::<V3> {
+            engine: self,
+            home: self.vocab.home_probe(),
+            count: 0,
+            batch: Batch::new(),
+        };
+        window_dispatch(self.pre, kind, text, &mut sink);
+        sink.finish()
+    }
+
+    /// [`count_windows`](Self::count_windows) compiled for x86-64-v3.
+    ///
+    /// # Safety
+    ///
+    /// The CPU must support the features.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2,bmi1,bmi2,lzcnt,popcnt")]
+    #[inline(never)]
+    unsafe fn count_windows_v3(&self, kind: WindowKind, text: &str) -> usize {
+        self.count_windows::<true>(kind, text)
     }
 
     fn encode_scalar(&self, text: &str, out: &mut Vec<u32>) {
