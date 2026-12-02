@@ -126,11 +126,11 @@ export function App() {
 
           <div className="figures">
             <div className="figure">
-              <div className="v">5.8–7.0×</div>
+              <div className="v">6.0–7.8×</div>
               <div className="k"><T k="front.fig.browser" /></div>
             </div>
             <div className="figure">
-              <div className="v">22–83×</div>
+              <div className="v">22–76×</div>
               <div className="k"><T k="front.fig.speed" /></div>
             </div>
             <div className="figure">

@@ -17,7 +17,7 @@
 >
 > **Upgrading to 5.3 or 5.4?** Nothing to change: both only add features (`TextMemo` in 5.3, `encode_into` and an AVX2 path on x86_64 in 5.4), and the token ids stay the same. Details: [CHANGELOG](tiktoken/CHANGELOG.md#540---2026-11-25).
 
-The fastest Rust BPE tokenizer, plus its WebAssembly bindings. Drop-in compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and the mainstream open models (Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax). Hand-written scanners for ASCII **and CJK**, a key-size-layered vocabulary and whole-piece memoisation make it **22–83x faster than tiktoken-rs** and **1.5–12x faster than fastokens** natively, and **5.8–7.0x faster than gpt-tokenizer in the browser** — CJK prose included.
+The fastest Rust BPE tokenizer, plus its WebAssembly bindings. Drop-in compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and the mainstream open models (Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax). Hand-written scanners for ASCII **and CJK**, a key-size-layered vocabulary and whole-piece memoisation make it **22–76x faster than tiktoken-rs** and **1.6–11x faster than fastokens** natively on an Apple M6, and **6.0–7.8x faster than gpt-tokenizer in the browser** — CJK prose included.
 
 ## Crates in this workspace
 
@@ -33,7 +33,7 @@ The fastest Rust BPE tokenizer, plus its WebAssembly bindings. Drop-in compatibl
 
 - **No regex at runtime** — every encoding's split pattern is reproduced by a table-driven scanner built on generated Unicode tables, and the cl100k and o200k families decide piece starts 64 bytes at a time with SIMD (NEON, SSE2 or AVX2, wasm simd128). The `regex` crate is only the reference the scanners are tested against.
 - **20 encodings · 153 models · 11 providers** — OpenAI (GPT-4/4o/4.1/4.5, GPT-5.x, GPT-6.x, o1/o3/o4-mini, gpt-oss), Llama 3/4, DeepSeek V3/V4, Qwen 2–3.8, Mistral (incl. Large 4), Kimi K2/K3, GLM-4/5, MiniMax M2/M3; plus USD cost estimation (Anthropic & Google included for pricing).
-- **Repeated texts** — `enc.memo(max_bytes)` gives an opt-in `TextMemo` that answers a text it has seen before from memory (3.5 µs for a 200 KB book instead of 110 µs); `encode` itself keeps nothing.
+- **Repeated texts** — `enc.memo(max_bytes)` gives an opt-in `TextMemo` that answers a text it has seen before from memory (3.3 µs for a 200 KB book instead of 87 µs); `encode` itself keeps nothing.
 - **Lean & portable** — all 20 vocabularies embedded in 7.8 MB and opt-out per vocabulary (a cl100k-only build carries 373 KB, and cargo only downloads the vendors you enable), key-size-layered vocabulary with whole-piece memoisation, hybrid linear/heap BPE merge, long texts encoded on several threads by a built-in std-only pool, allocation-free `count()`, pure Rust with zero C dependencies (runtime dependencies: `ruzstd` and the vocabulary data crates), and a self-contained wasm build.
 
 Full API, supported-model tables, and benchmarks live in the per-crate READMEs: **[`tiktoken/`](tiktoken/README.md)** · **[`tiktoken-wasm/`](tiktoken-wasm/README.md)**.
@@ -79,7 +79,7 @@ const tokens = enc.encode('hello world')
 
 ## Performance
 
-On an Apple M4 Pro Mac mini, `encode` is **22–83x faster than tiktoken-rs** and **43–92x faster than Python tiktoken** on one thread: 22–83x on ASCII, 50–82x on Chinese and Japanese prose, 36x on an adversarial no-repeat CJK corpus. It is 1.5–12x faster than fastokens on one thread and 3x with default threads on a 200 KB book. In the browser (wasm) it is 5.8–7.0x faster than gpt-tokenizer and 1.1–2.5x faster than tiktoken-fast. Full tables and methodology: [`tiktoken/README.md#performance`](tiktoken/README.md#performance).
+On an Apple M6 Mac mini, `encode` is **22–76x faster than tiktoken-rs** and **29–85x faster than Python tiktoken** on one thread: 22–76x on ASCII, 50–73x on Chinese and Japanese prose, 31x on an adversarial no-repeat CJK corpus. It is 1.6–11x faster than fastokens on one thread and 1.8x with default threads on a 200 KB book. In the browser (wasm), on texts of 4 KB and more, it is 6.0–7.8x faster than gpt-tokenizer and 1.1–2.0x faster than tiktoken-fast. Full tables and methodology: [`tiktoken/README.md#performance`](tiktoken/README.md#performance).
 
 ## Build
 

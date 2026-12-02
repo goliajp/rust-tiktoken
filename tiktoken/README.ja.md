@@ -8,7 +8,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | **日本語**
 
-tiktoken は Rust 製の BPE トークナイザーで最速の実装です。ネイティブ版の速度は tiktoken-rs の 22〜83 倍（中国語と日本語の文章では 50〜82 倍）、fastokens の 1.5〜12 倍です。ブラウザで動く wasm 版は gpt-tokenizer の 5.8〜7.0 倍です。ASCII と CJK はいずれも手書きのスキャナーで分割します。語彙はキーの長さ別に格納し、同じ文字列が分割結果に再び現れたときは、その文字列全体の処理結果を再利用します。OpenAI の [tiktoken](https://github.com/openai/tiktoken) と互換性があり、主要な LLM のトークナイザー（OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）すべてに対応しています。
+tiktoken は Rust 製の BPE トークナイザーで最速の実装です。Apple M6 でのネイティブ版の速度は、tiktoken-rs の 22〜76 倍（中国語と日本語の文章では 50〜73 倍）、fastokens の 1.6〜11 倍です。ブラウザで動く wasm 版は、4 KB 以上のテキストで gpt-tokenizer の 6.0〜7.8 倍です。ASCII と CJK はいずれも手書きのスキャナーで分割します。語彙はキーの長さ別に格納し、同じ文字列が分割結果に再び現れたときは、その文字列全体の処理結果を再利用します。OpenAI の [tiktoken](https://github.com/openai/tiktoken) と互換性があり、主要な LLM のトークナイザー（OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）すべてに対応しています。
 
 ## 特徴
 
@@ -23,60 +23,62 @@ tiktoken は Rust 製の BPE トークナイザーで最速の実装です。ネ
 
 どの測定でも、まず各実装が返す token 列の完全一致を確認します。各値はコーパス全体を 1 回処理する時間で、ウォームアップ後に 9 回測定した中央値です。各測定環境（`bench-compare/`、`benches/bench_python.py`、`web/bench/`）では、バイト単位で同一のコーパスを使っています。
 
-#### ネイティブ版の `encode`（Apple M4 Pro Mac mini、単一スレッド）
+#### ネイティブ版の `encode`（Apple M6 Mac mini、単一スレッド）
 
 `TIKTOKEN_THREADS=1 cargo run --release -p bench-compare`
 
 | コーパス | Python tiktoken 0.14 | tiktoken-rs 0.12 | **tiktoken** | 対 tiktoken-rs | 対 Python 版 |
 |---|---|---|---|---|---|
-| 短文（13 B）| 1.3 µs | 602 ns | **28 ns** | **22x** | **46x** |
-| 中程度の長さの文章（900 B）| 23.2 µs | 19.8 µs | **431 ns** | **46x** | **54x** |
-| 英語の文章（45 KB）| 1,100 µs | 955 µs | **19.9 µs** | **48x** | **55x** |
-| 中国語の文章（4.3 KB）| 114 µs | 97.8 µs | **2.0 µs** | **50x** | **58x** |
-| 日本語の文章（4.6 KB）| 131 µs | 119 µs | **1.4 µs** | **82x** | **91x** |
-| CJK 混在 ×50（4.5 KB）| 122 µs | 108 µs | **2.5 µs** | **43x** | **49x** |
-| 繰り返しのない敵対的 CJK 入力（3.9 KB）| 114 µs | 94.0 µs | **2.6 µs** | **36x** | **43x** |
-| コード（3.9 KB）| 179 µs | 163 µs | **1.9 µs** | **83x** | **92x** |
+| 短文（13 B）| 560 ns | 417 ns | **19 ns** | **22x** | **29x** |
+| 中程度の長さの文章（900 B）| 16.6 µs | 14.5 µs | **354 ns** | **41x** | **47x** |
+| 英語の文章（45 KB）| 823 µs | 701 µs | **15.9 µs** | **44x** | **52x** |
+| 中国語の文章（4.3 KB）| 81.9 µs | 71.7 µs | **1.4 µs** | **50x** | **57x** |
+| 日本語の文章（4.6 KB）| 96.0 µs | 86.7 µs | **1.2 µs** | **73x** | **81x** |
+| CJK 混在 ×50（4.5 KB）| 87.5 µs | 80.2 µs | **1.9 µs** | **42x** | **45x** |
+| 繰り返しのない敵対的 CJK 入力（3.9 KB）| 74.9 µs | 64.7 µs | **2.1 µs** | **31x** | **36x** |
+| コード（3.9 KB）| 129 µs | 115 µs | **1.5 µs** | **76x** | **85x** |
 
-o200k_base の処理速度は単一スレッドで tiktoken-rs の 12〜80 倍です。`count()` は ID 列のメモリを確保しません。短文では `encode` より最大 36% 速く、長文ではほぼ同じ速度です。既定のスレッド数では 45 KB のテキストを 6.2 µs で処理します。
+o200k_base の処理速度は単一スレッドで tiktoken-rs の 12〜72 倍です。`count()` は ID 列のメモリを確保しません。13 バイトでは `encode` より約 3 分の 1 速く、CJK では最大 14% 速く、そのほかではほぼ同じ速度です。既定のスレッド数では 45 KB のテキストを 9.4 µs で処理します。数値は 2026-12-02 に 3 回測定した中央値で、Python 版は自身の API を通して測定しました。
 
-#### 高速な実装との比較（Apple M4 Pro Mac mini、単一スレッド、cl100k_base、`encode`）
+#### 高速な実装との比較（Apple M6 Mac mini、単一スレッド、cl100k_base、`encode`）
 
-調査した中で tiktoken を上回る可能性のある実装をすべて比較しました。`bench-compare` とは別の測定環境を使い、同一プロセスで各実装に同じ入力を与え、ID 列の完全一致を確認してから測定しました。数値は 3 回の中央値です。`tiktoken` は crates.io で公開している 5.2.0 を使いました。
+調査した中で tiktoken を上回る可能性のある実装をすべて比較しました。`bench-compare` とは別の測定環境を使い、同一プロセスで各実装に同じ入力を与え、ID 列の完全一致を確認してから測定しました。数値は 2026-12-02 に 2 回または 3 回測定した中央値です。`tiktoken` は 5.7.3 です（5.7.4 で変わったのは x86-64 向けのコードだけです）。
 
-| コーパス | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.6 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 | [bpe-openai](https://crates.io/crates/bpe-openai) 0.3 |
+| コーパス | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 | [bpe-openai](https://crates.io/crates/bpe-openai) 0.3 |
 |---|---|---|---|---|---|---|---|
-| 短文（13 B）| **25 ns** | 61 ns | 112 ns | 42 ns | 32 ns | 27 ns | 147 ns |
-| 中程度の長さの文章（900 B）| **431 ns** | 750 ns | 733 ns | 606 ns | 1.3 µs | 1.0 µs | 8.2 µs |
-| 英語の文章（45 KB）| **19.9 µs** | 35.6 µs | 32.3 µs | 29.9 µs | 61.2 µs | 49.5 µs | 405 µs |
-| 中国語の文章（4.3 KB）| **2.0 µs** | 8.0 µs | 4.3 µs | 12.9 µs | 10.1 µs | 12.2 µs | 37.7 µs |
-| 日本語の文章（4.6 KB）| **1.4 µs** | 17.2 µs | 4.1 µs | 18.8 µs | 15.8 µs | 22.8 µs | 41.1 µs |
-| CJK 混在 ×50（4.5 KB）| **2.6 µs** | 3.9 µs | 5.8 µs | 17.8 µs | 12.7 µs | 18.9 µs | 40.0 µs |
-| 繰り返しのない敵対的 CJK 入力（3.9 KB）| **2.7 µs** | 5.3 µs | 5.4 µs | 17.2 µs | 15.3 µs | 19.4 µs | 56.1 µs |
-| コード（3.9 KB）| **1.9 µs** | 3.9 µs | 3.4 µs | 2.8 µs | 6.1 µs | 6.6 µs | 46.1 µs |
-| 英語の書籍（200 KB）| **111 µs** | 184 µs | 205 µs | 144 µs | 341 µs | 715 µs | 2,854 µs |
-| Rust ソース（100 KB）| **56.1 µs** | 95.8 µs | 97.6 µs | 79.8 µs | 181 µs | 263 µs | 1,412 µs |
+| 短文（13 B）| **19 ns** | 50 ns | 82 ns | 30 ns | 26 ns | 22 ns | 115 ns |
+| 中程度の長さの文章（900 B）| **348 ns** | 624 ns | 576 ns | 467 ns | 1.1 µs | 842 ns | 6.2 µs |
+| 英語の文章（45 KB）| **16.0 µs** | 30.1 µs | 25.9 µs | 24.0 µs | 52.4 µs | 40.4 µs | 301 µs |
+| 中国語の文章（4.3 KB）| **1.6 µs** | 6.2 µs | 3.4 µs | 10.6 µs | 8.4 µs | 10.0 µs | 29.5 µs |
+| 日本語の文章（4.6 KB）| **1.1 µs** | 12.9 µs | 3.2 µs | 14.8 µs | 13.0 µs | 18.5 µs | 33.5 µs |
+| CJK 混在 ×50（4.5 KB）| **2.1 µs** | 3.3 µs | 4.6 µs | 14.3 µs | 9.9 µs | 14.7 µs | 32.9 µs |
+| 繰り返しのない敵対的 CJK 入力（3.9 KB）| **2.0 µs** | 4.3 µs | 4.3 µs | 14.0 µs | 10.7 µs | 15.2 µs | 39.9 µs |
+| コード（3.9 KB）| **1.6 µs** | 3.2 µs | 2.8 µs | 2.2 µs | 5.1 µs | 5.3 µs | 32.7 µs |
+| 英語の書籍（200 KB）| **86.6 µs** | 152 µs | 136 µs | 110 µs | 262 µs | 564 µs | 2,070 µs |
+| Rust ソース（100 KB）| **44.7 µs** | 80.4 µs | 69.5 µs | 61.1 µs | 140 µs | 194 µs | 1,050 µs |
 
-- 単一スレッドでの tiktoken の処理速度は fastokens の 1.5〜12 倍。既定のスレッド数では、書籍の処理時間が tiktoken で 16.7 µs、fastokens で 50.3 µs（速度比 3.0 倍）。Rust ソースではそれぞれ 12.5 µs、36.3 µs（2.9 倍）
-- 13 バイトの短文では magi-tokenizer との速度差は 4〜12%
-- キャッシュを消去して単一スレッドで初めて処理する場合、tiktoken の速度は fastokens の 1.7〜6.2 倍（書籍では 228 µs と 392 µs）。13 バイトを超える入力では、ほかのどのライブラリと比べても 1.17 倍以上。13 バイトでは複数の実装がタイマーの分解能である 42 ns で並ぶ。既定のスレッド数で書籍を処理し、fastokens の worker がキャッシュを保持している場合は、tiktoken が 8〜20% 速い
-- 表の toks の値は、テキスト全体のキャッシュを無効にして測定したもの。有効にすると、同じテキストには保存済みの結果を返すため、tiktoken で再エンコードする場合の 3〜20 倍速い。tiktoken で同じ用途に使えるのが [`CoreBpe::memo`](#同じテキストの再利用)。今回のコーパス（cl100k と o200k）では、保存済みの ID 列をそのまま返すと toks のキャッシュの 1.3〜6 倍の速度になる。toks と同様に ID 列をバッファにコピーする場合は、45 KB で 10% 遅く、13 バイトで 5 倍速い
-- ほかに測定した実装（tiktoken-rs、tokensim、riptoken、kitoken、basetenkenizer、Hugging Face tokenizers 0.23）では、どの入力でも tiktoken の 3.4 倍以上の時間がかかった。Hugging Face 0.23 と kitoken は Rust ソースで ID 列が一致しなかったため、その入力を測定から除いた。Python からのみ呼び出せる Gigatoken の処理時間は、呼び出しのオーバーヘッドを含めて tiktoken の 1.4〜11 倍
+- 単一スレッドでの tiktoken の処理速度は fastokens の 1.6〜11 倍。既定のスレッド数では、書籍の処理時間が tiktoken で 46.7 µs、fastokens で 81.8 µs、Rust ソースではそれぞれ 25.2 µs、45.4 µs（速度比はどちらも 1.8 倍）
+- 13 バイトの短文では magi-tokenizer との速度差は 10〜25%
+- キャッシュを消去して単一スレッドで初めて処理する場合、tiktoken の速度は fastokens の 1.5〜5.7 倍（書籍では 182 µs と 294 µs）。13 バイトを超える入力で次に速いのは toks で、cl100k では 1.2 倍以上の差があり、o200k の書籍では 4% の差にとどまる。13 バイトでは複数の実装がタイマーの分解能である 42 ns で並ぶ。既定のスレッド数で書籍を処理し、fastokens の worker がキャッシュを保持している場合は、tiktoken が 2〜10% 速い
+- 表の toks の値は、テキスト全体のキャッシュを無効にして測定したもの。有効にすると、同じテキストには保存済みの結果を返すため、tiktoken で再エンコードする場合の 8〜20 倍速い（13 バイトを超える入力）。tiktoken で同じ用途に使えるのが [`CoreBpe::memo`](#同じテキストの再利用)。今回のコーパス（cl100k と o200k）では、保存済みの ID 列をそのまま返すと toks のキャッシュの 1.4〜8 倍の速度になる。toks と同様に ID 列をバッファにコピーする場合は、45 KB で 7% 遅く、13 バイトで 7 倍速い
+- ほかに測定した実装（tiktoken-rs、tokensim、riptoken、kitoken、basetenkenizer、Hugging Face tokenizers 0.23）では、どの入力でも tiktoken の 3.8 倍以上の時間がかかった。Hugging Face 0.23 と kitoken は Rust ソースで ID 列が一致しなかったため、その入力を測定から除いた。Python からのみ呼び出せる Gigatoken の処理時間は、呼び出しのオーバーヘッドを含めて tiktoken の 1.5〜10 倍
 
-#### ブラウザでの比較（Apple M4 Pro Mac mini、Chromium）
+#### ブラウザでの比較（Apple M6 Mac mini、Chromium）
 
 `web/` で `npm run bench` を実行し、この crate の wasm 版を、別の wasm トークナイザーおよび主要な JavaScript トークナイザー 2 種と比較しました。各列は `encode` の処理時間です。
 
 | コーパス | tiktoken-fast 0.1 (wasm) | gpt-tokenizer 4.1 | js-tiktoken 1.0 | **tiktoken (wasm)** |
 |---|---|---|---|---|
-| 中国語の文章（4.3 KB）| 6.4 µs | 31.9 µs | 6,625 µs | **4.8 µs** |
-| 日本語の文章（4.6 KB）| 6.6 µs | 29.2 µs | 12,825 µs | **4.2 µs** |
-| CJK 混在 ×50（4.5 KB）| 7.0 µs | 40.3 µs | 3,975 µs | **6.3 µs** |
-| 繰り返しのない敵対的 CJK 入力（3.9 KB）| 6.7 µs | 42.2 µs | 2,756 µs | **6.1 µs** |
-| 英語の文章（45 KB）| 118 µs | 277 µs | 9,638 µs | **47.7 µs** |
-| コード（3.9 KB）| 8.9 µs | 30.4 µs | 1,120 µs | **5.1 µs** |
+| 中国語の文章（4.3 KB）| 5.0 µs | 26.5 µs | 4,590 µs | **3.4 µs** |
+| 日本語の文章（4.6 KB）| 5.3 µs | 21.4 µs | 8,820 µs | **2.9 µs** |
+| CJK 混在 ×50（4.5 KB）| 5.3 µs | 32.6 µs | 2,620 µs | **4.6 µs** |
+| 繰り返しのない敵対的 CJK 入力（3.9 KB）| 4.8 µs | 31.5 µs | 2,050 µs | **4.5 µs** |
+| 英語の文章（45 KB）| 78.5 µs | 230 µs | 4,560 µs | **38.6 µs** |
+| コード（3.9 KB）| 7.1 µs | 25.9 µs | 527 µs | **4.0 µs** |
+| 中程度の長さの文章（900 B）| 1.8 µs | 4.5 µs | 90.8 µs | **1.2 µs** |
+| 短文（13 B）| 100 ns | 120 ns | 2.9 µs | **70 ns** |
 
-複数の文字種が混在する 2 つのコーパスでは、処理済みの入力なら tiktoken-fast と tiktoken の速度差は約 10% まで縮まります。初めて処理する入力では tiktoken-fast は tiktoken の 1.8〜6.6 倍の時間がかかります。Safari での tiktoken の処理速度は gpt-tokenizer の 3.3〜7.9 倍、tiktoken-fast の 1.5〜2.2 倍です。
+複数の文字種が混在する 2 つのコーパスでは、処理済みの入力なら tiktoken-fast と tiktoken の速度差は 7〜15% まで縮まります。次の 2 つは以前の測定値です（5.2.0、Apple M4 Pro）。初めて処理する入力では tiktoken-fast は tiktoken の 1.8〜6.6 倍の時間がかかります。Safari での tiktoken の処理速度は gpt-tokenizer の 3.3〜7.9 倍、tiktoken-fast の 1.5〜2.2 倍です。
 
 敵対的コーパスでは、分割後の文字列が一度も重複しません。どの実装も保存済みの結果を再利用できないこの条件でも、tiktoken が最速です。
 

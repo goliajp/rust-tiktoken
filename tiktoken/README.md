@@ -8,7 +8,7 @@
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-The fastest Rust BPE tokenizer — 22–83x faster than tiktoken-rs natively (50–82x on Chinese and Japanese prose), 1.5–12x faster than fastokens, and 5.8–7.0x faster than gpt-tokenizer in the browser via wasm. Hand-written scanners cover ASCII and CJK alike, the vocabulary is layered by key size, and repeated pieces are memoised whole. Compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and supports **all mainstream LLM tokenizers** — OpenAI, Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax.
+The fastest Rust BPE tokenizer — 22–76x faster than tiktoken-rs natively (50–73x on Chinese and Japanese prose) and 1.6–11x faster than fastokens on an Apple M6, and 6.0–7.8x faster than gpt-tokenizer in the browser via wasm on texts of 4 KB and more. Hand-written scanners cover ASCII and CJK alike, the vocabulary is layered by key size, and repeated pieces are memoised whole. Compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and supports **all mainstream LLM tokenizers** — OpenAI, Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax.
 
 ## Features
 
@@ -26,80 +26,85 @@ timed; each figure is one full pass over the corpus, median of 9 rounds after
 warmup. Corpora are byte-identical in every harness (`bench-compare/`,
 `benches/bench_python.py`, `web/bench/`).
 
-#### Native — Apple M4 Pro Mac mini, single thread, `encode`
+#### Native — Apple M6 Mac mini, single thread, `encode`
 
 `TIKTOKEN_THREADS=1 cargo run --release -p bench-compare`
 
 | Corpus | Python tiktoken 0.14 | tiktoken-rs 0.12 | **tiktoken** | vs rs | vs Python |
 |---|---|---|---|---|---|
-| short (13 B) | 1.3 µs | 602 ns | **28 ns** | **22x** | **46x** |
-| medium (900 B) | 23.2 µs | 19.8 µs | **431 ns** | **46x** | **54x** |
-| English prose (45 KB) | 1,100 µs | 955 µs | **19.9 µs** | **48x** | **55x** |
-| Chinese prose (4.3 KB) | 114 µs | 97.8 µs | **2.0 µs** | **50x** | **58x** |
-| Japanese prose (4.6 KB) | 131 µs | 119 µs | **1.4 µs** | **82x** | **91x** |
-| mixed CJK ×50 (4.5 KB) | 122 µs | 108 µs | **2.5 µs** | **43x** | **49x** |
-| adversarial CJK, no repeats (3.9 KB) | 114 µs | 94.0 µs | **2.6 µs** | **36x** | **43x** |
-| code (3.9 KB) | 179 µs | 163 µs | **1.9 µs** | **83x** | **92x** |
+| short (13 B) | 560 ns | 417 ns | **19 ns** | **22x** | **29x** |
+| medium (900 B) | 16.6 µs | 14.5 µs | **354 ns** | **41x** | **47x** |
+| English prose (45 KB) | 823 µs | 701 µs | **15.9 µs** | **44x** | **52x** |
+| Chinese prose (4.3 KB) | 81.9 µs | 71.7 µs | **1.4 µs** | **50x** | **57x** |
+| Japanese prose (4.6 KB) | 96.0 µs | 86.7 µs | **1.2 µs** | **73x** | **81x** |
+| mixed CJK ×50 (4.5 KB) | 87.5 µs | 80.2 µs | **1.9 µs** | **42x** | **45x** |
+| adversarial CJK, no repeats (3.9 KB) | 74.9 µs | 64.7 µs | **2.1 µs** | **31x** | **36x** |
+| code (3.9 KB) | 129 µs | 115 µs | **1.5 µs** | **76x** | **85x** |
 
-o200k_base runs 12–80x faster than tiktoken-rs on one thread. `count()` is up
-to 36% faster than `encode` on short texts and about as fast on long ones — it
-never allocates the id vector. With the default number of threads the 45 KB
-text takes 6.2 µs.
+o200k_base runs 12–72x faster than tiktoken-rs on one thread. `count()` is about
+a third faster than `encode` on 13 bytes, up to 14% faster on CJK and about as
+fast on the rest — it never allocates the id vector. With the default number of
+threads the 45 KB text takes 9.4 µs. Medians of 3 runs, 2026-12-02; Python is
+timed through its own API.
 
-#### Against the fastest alternatives — Apple M4 Pro Mac mini, one thread, cl100k_base, `encode`
+#### Against the fastest alternatives — Apple M6 Mac mini, one thread, cl100k_base, `encode`
 
 Every implementation we found that could be faster, in one process on the same
 inputs, after the same id-for-id check; a separate harness from `bench-compare`.
-Figures are medians of 3 runs; `tiktoken` is 5.2.0 from crates.io.
+Figures are medians of 2 or 3 runs on 2026-12-02; `tiktoken` is 5.7.3 (5.7.4 changes
+only the x86-64 code).
 
-| Corpus | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.6 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 | [bpe-openai](https://crates.io/crates/bpe-openai) 0.3 |
+| Corpus | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 | [bpe-openai](https://crates.io/crates/bpe-openai) 0.3 |
 |---|---|---|---|---|---|---|---|
-| short (13 B) | **25 ns** | 61 ns | 112 ns | 42 ns | 32 ns | 27 ns | 147 ns |
-| medium (900 B) | **431 ns** | 750 ns | 733 ns | 606 ns | 1.3 µs | 1.0 µs | 8.2 µs |
-| English prose (45 KB) | **19.9 µs** | 35.6 µs | 32.3 µs | 29.9 µs | 61.2 µs | 49.5 µs | 405 µs |
-| Chinese prose (4.3 KB) | **2.0 µs** | 8.0 µs | 4.3 µs | 12.9 µs | 10.1 µs | 12.2 µs | 37.7 µs |
-| Japanese prose (4.6 KB) | **1.4 µs** | 17.2 µs | 4.1 µs | 18.8 µs | 15.8 µs | 22.8 µs | 41.1 µs |
-| mixed CJK ×50 (4.5 KB) | **2.6 µs** | 3.9 µs | 5.8 µs | 17.8 µs | 12.7 µs | 18.9 µs | 40.0 µs |
-| adversarial CJK, no repeats (3.9 KB) | **2.7 µs** | 5.3 µs | 5.4 µs | 17.2 µs | 15.3 µs | 19.4 µs | 56.1 µs |
-| code (3.9 KB) | **1.9 µs** | 3.9 µs | 3.4 µs | 2.8 µs | 6.1 µs | 6.6 µs | 46.1 µs |
-| English book (200 KB) | **111 µs** | 184 µs | 205 µs | 144 µs | 341 µs | 715 µs | 2,854 µs |
-| Rust source (100 KB) | **56.1 µs** | 95.8 µs | 97.6 µs | 79.8 µs | 181 µs | 263 µs | 1,412 µs |
+| short (13 B) | **19 ns** | 50 ns | 82 ns | 30 ns | 26 ns | 22 ns | 115 ns |
+| medium (900 B) | **348 ns** | 624 ns | 576 ns | 467 ns | 1.1 µs | 842 ns | 6.2 µs |
+| English prose (45 KB) | **16.0 µs** | 30.1 µs | 25.9 µs | 24.0 µs | 52.4 µs | 40.4 µs | 301 µs |
+| Chinese prose (4.3 KB) | **1.6 µs** | 6.2 µs | 3.4 µs | 10.6 µs | 8.4 µs | 10.0 µs | 29.5 µs |
+| Japanese prose (4.6 KB) | **1.1 µs** | 12.9 µs | 3.2 µs | 14.8 µs | 13.0 µs | 18.5 µs | 33.5 µs |
+| mixed CJK ×50 (4.5 KB) | **2.1 µs** | 3.3 µs | 4.6 µs | 14.3 µs | 9.9 µs | 14.7 µs | 32.9 µs |
+| adversarial CJK, no repeats (3.9 KB) | **2.0 µs** | 4.3 µs | 4.3 µs | 14.0 µs | 10.7 µs | 15.2 µs | 39.9 µs |
+| code (3.9 KB) | **1.6 µs** | 3.2 µs | 2.8 µs | 2.2 µs | 5.1 µs | 5.3 µs | 32.7 µs |
+| English book (200 KB) | **86.6 µs** | 152 µs | 136 µs | 110 µs | 262 µs | 564 µs | 2,070 µs |
+| Rust source (100 KB) | **44.7 µs** | 80.4 µs | 69.5 µs | 61.1 µs | 140 µs | 194 µs | 1,050 µs |
 
-- **fastokens** — 1.5–12x slower on one thread. With default threads: 50.3 µs on the
-  book (3.0x) and 36.3 µs on the Rust source (2.9x), against 16.7 µs and 12.5 µs here.
-- **Short text**: magi-tokenizer is within 4–12% on the 13-byte string.
-- **First encounter** (caches cleared, one thread): 1.7–6.2x faster than fastokens
-  (book: 228 µs against 392 µs) and 1.17x or more ahead of every
-  other library above 13 bytes; on 13 bytes several libraries tie at the timer's 42 ns tick.
-  On the book with default threads the lead over fastokens is 8–20% when its workers
+- **fastokens** — 1.6–11x slower on one thread. With default threads: 81.8 µs on the
+  book and 45.4 µs on the Rust source, against 46.7 µs and 25.2 µs here (1.8x both).
+- **Short text**: magi-tokenizer is within 10–25% on the 13-byte string.
+- **First encounter** (caches cleared, one thread): 1.5–5.7x faster than fastokens
+  (book: 182 µs against 294 µs). Above 13 bytes the closest other library is toks: 1.2x
+  behind with cl100k and 4% behind on the book with o200k. On 13 bytes several libraries tie at the timer's 42 ns tick.
+  On the book with default threads the lead over fastokens is 2–10% when its workers
   keep their caches.
 - **toks** is listed without its whole-text memo. With the memo on, encoding the *same*
-  text again returns a stored result and is 3–20x faster than encoding it here. Against
-  that mode, use [`CoreBpe::memo`](#repeated-texts): returning the stored ids it is 1.3–6x
+  text again returns a stored result and is 8–20x faster than encoding it here (above 13 bytes). Against
+  that mode, use [`CoreBpe::memo`](#repeated-texts): returning the stored ids it is 1.4–8x
   faster than toks' memo on this corpus set (cl100k and o200k); copying them into a
-  buffer, as toks does, it ranges from 10% slower (45 KB) to 5x faster (13 bytes).
+  buffer, as toks does, it ranges from 7% slower (45 KB) to 7x faster (13 bytes).
 - Every other library tried — tiktoken-rs, tokensim, riptoken, kitoken, basetenkenizer,
-  Hugging Face tokenizers 0.23 — was at least 3.4x slower on every row (Hugging Face 0.23
+  Hugging Face tokenizers 0.23 — was at least 3.8x slower on every row (Hugging Face 0.23
   and kitoken produced different ids on the Rust source, which is not timed). Gigatoken,
-  callable only from Python, was 1.4–11x slower including the call overhead.
+  callable only from Python, was 1.5–10x slower including the call overhead.
 
-#### In the browser — Apple M4 Pro Mac mini, Chromium
+#### In the browser — Apple M6 Mac mini, Chromium
 
 `npm run bench` in `web/` — this crate compiled to wasm, against another wasm
 tokenizer and the two mainstream JavaScript ones. All columns are `encode`.
 
 | Corpus | tiktoken-fast 0.1 (wasm) | gpt-tokenizer 4.1 | js-tiktoken 1.0 | **tiktoken (wasm)** |
 |---|---|---|---|---|
-| Chinese prose (4.3 KB) | 6.4 µs | 31.9 µs | 6,625 µs | **4.8 µs** |
-| Japanese prose (4.6 KB) | 6.6 µs | 29.2 µs | 12,825 µs | **4.2 µs** |
-| mixed CJK ×50 (4.5 KB) | 7.0 µs | 40.3 µs | 3,975 µs | **6.3 µs** |
-| adversarial CJK, no repeats (3.9 KB) | 6.7 µs | 42.2 µs | 2,756 µs | **6.1 µs** |
-| English prose (45 KB) | 118 µs | 277 µs | 9,638 µs | **47.7 µs** |
-| code (3.9 KB) | 8.9 µs | 30.4 µs | 1,120 µs | **5.1 µs** |
+| Chinese prose (4.3 KB) | 5.0 µs | 26.5 µs | 4,590 µs | **3.4 µs** |
+| Japanese prose (4.6 KB) | 5.3 µs | 21.4 µs | 8,820 µs | **2.9 µs** |
+| mixed CJK ×50 (4.5 KB) | 5.3 µs | 32.6 µs | 2,620 µs | **4.6 µs** |
+| adversarial CJK, no repeats (3.9 KB) | 4.8 µs | 31.5 µs | 2,050 µs | **4.5 µs** |
+| English prose (45 KB) | 78.5 µs | 230 µs | 4,560 µs | **38.6 µs** |
+| code (3.9 KB) | 7.1 µs | 25.9 µs | 527 µs | **4.0 µs** |
+| medium (900 B) | 1.8 µs | 4.5 µs | 90.8 µs | **1.2 µs** |
+| short (13 B) | 100 ns | 120 ns | 2.9 µs | **70 ns** |
 
-tiktoken-fast comes within about 10% on the two mixed-script corpora once it has seen
-them; on a first encounter it is 1.8–6.6x slower. In Safari the lead over
-gpt-tokenizer is 3.3–7.9x, over tiktoken-fast 1.5–2.2x.
+tiktoken-fast comes within 7–15% on the two mixed-script corpora once it has seen
+them. Two figures are older, from 5.2.0 on an Apple M4 Pro: on a first encounter
+tiktoken-fast is 1.8–6.6x slower, and in Safari the lead over gpt-tokenizer is
+3.3–7.9x, over tiktoken-fast 1.5–2.2x.
 
 The adversarial corpus never repeats a piece, which disables every
 implementation's memoisation; the lead holds there too.

@@ -5,6 +5,11 @@ All notable changes to this crate / npm package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.4] - 2026-12-03
+
+Version lockstep with `tiktoken`, which is faster on x86-64 CPUs with AVX2.
+The wasm package is unchanged.
+
 ## [5.7.3] - 2026-12-01
 
 Version lockstep with `tiktoken`, which makes the first `encode_with_ends`

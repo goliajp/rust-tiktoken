@@ -33,6 +33,27 @@ upgrading. Affected:
 Each change is detailed, with its differential-test evidence, in the version
 entries below.
 
+## [5.7.4] - 2026-12-03
+
+### Performance
+
+- x86-64: on CPUs with AVX2, BMI1, BMI2, LZCNT and POPCNT the encoding,
+  counting and token-end loops now run in builds compiled for those features,
+  chosen at run time, and short pieces that are not in the vocabulary are
+  merged with AVX2. Measured on a 16-core Linux machine, one thread,
+  `cl100k_base` and `o200k_base`, against 5.7.3:
+
+  | Text | `encode` | `count` | `encode_with_ends` |
+  |---|---|---|---|
+  | 200 KB English book, first time | 21% less time | 19–20% | 3–6% |
+  | 200 KB English book, again | 9–10% | 7–9% | 8–9% |
+  | 100 KB Rust source, first time | 7–8% | 4–5% | 5% |
+  | 100 KB Rust source, again | 11–13% | 7–9% | 8–9% |
+  | 900 bytes, again | 11–13% | 14–15% | 11–14% |
+
+  Texts of 13 bytes and CJK text without repeats are within 4% either way.
+  Token ids, the baseline x86-64 build, ARM and wasm are unchanged.
+
 ## [5.7.3] - 2026-12-01
 
 ### Performance

@@ -46,9 +46,9 @@ const dict: Dict = {
   'front.title.b': { en: 'high-performance', zh: '高性能', ja: '高性能' },
   'front.title.c': { en: ' BPE tokenizer', zh: ' BPE 分词器', ja: ' BPE トークナイザー' },
   'front.abstract': {
-    en: 'Token counts drive billing, context limits and truncation, so a tokenizer has to be fast and exact at once. This one beats the fastest JavaScript tokenizers by 5.8–7.0× in the browser and tiktoken-rs by 22–83× natively, and each of its 20 encodings is checked byte-for-byte against the vendor’s own tokenizer — 53,275 differential cases, zero divergence. The playground below runs the published WebAssembly package itself, so both claims can be verified on this page.',
-    zh: 'token 数直接决定计费、上下文上限和截断位置，分词器必须又快又准。浏览器里，它比最快的 JavaScript 分词器快 5.8–7.0 倍；原生比 tiktoken-rs 快 22–83 倍。20 套编码逐一与厂商自己的分词器逐字节比对，53,275 组差分对照零分歧。下方试用区运行的就是发布的 WebAssembly 包本体 —— 这两件事都可以当场验证。',
-    ja: 'トークン数は課金・コンテキスト上限・打ち切り位置を直接決めるため、トークナイザーには速さと正確さの両方が要ります。本実装はブラウザ内で最速の JavaScript トークナイザーの 5.8〜7.0 倍、ネイティブでは tiktoken-rs の 22〜83 倍高速。20 のエンコーディングはすべてベンダー自身のトークナイザーとバイト単位で照合済みで、53,275 件の差分照合に相違はありません。下のプレイグラウンドは公開中の WebAssembly パッケージそのもの——どちらの主張もこのページで確かめられます。',
+    en: 'Token counts drive billing, context limits and truncation, so a tokenizer has to be fast and exact at once. This one beats the fastest JavaScript tokenizers by 6.0–7.8× in the browser and tiktoken-rs by 22–76× natively, and each of its 20 encodings is checked byte-for-byte against the vendor’s own tokenizer — 53,275 differential cases, zero divergence. The playground below runs the published WebAssembly package itself, so both claims can be verified on this page.',
+    zh: 'token 数直接决定计费、上下文上限和截断位置，分词器必须又快又准。浏览器里，它比最快的 JavaScript 分词器快 6.0–7.8 倍；原生比 tiktoken-rs 快 22–76 倍。20 套编码逐一与厂商自己的分词器逐字节比对，53,275 组差分对照零分歧。下方试用区运行的就是发布的 WebAssembly 包本体 —— 这两件事都可以当场验证。',
+    ja: 'トークン数は課金・コンテキスト上限・打ち切り位置を直接決めるため、トークナイザーには速さと正確さの両方が要ります。本実装はブラウザ内で最速の JavaScript トークナイザーの 6.0〜7.8 倍、ネイティブでは tiktoken-rs の 22〜76 倍高速。20 のエンコーディングはすべてベンダー自身のトークナイザーとバイト単位で照合済みで、53,275 件の差分照合に相違はありません。下のプレイグラウンドは公開中の WebAssembly パッケージそのもの——どちらの主張もこのページで確かめられます。',
   },
   'front.fig.comparisons': {
     en: 'differential cases, zero divergence',
@@ -144,14 +144,14 @@ const dict: Dict = {
     ja: '同一マシン、2 組の比較相手、同一のコーパス。計測前に各実装のトークン出力が完全に一致することを確認し、各数値はウォームアップ後 9 回の中央値です（cl100k_base）。どちらの表もリポジトリのコマンドで再現できます（fastokens の列のみ、同一プロセスで測る別のハーネスの値です）。',
   },
   'perf.browser.h': {
-    en: 'In the browser — Apple M4 Pro Mac mini, Chromium · npm run bench',
-    zh: '浏览器内 —— Apple M4 Pro Mac mini、Chromium · npm run bench',
-    ja: 'ブラウザ内 — Apple M4 Pro Mac mini・Chromium · npm run bench',
+    en: 'In the browser — Apple M6 Mac mini, Chromium · npm run bench',
+    zh: '浏览器内 —— Apple M6 Mac mini、Chromium · npm run bench',
+    ja: 'ブラウザ内 — Apple M6 Mac mini・Chromium · npm run bench',
   },
   'perf.native.h': {
-    en: 'Native — Apple M4 Pro Mac mini, single thread · cargo run -p bench-compare',
-    zh: '原生 —— Apple M4 Pro Mac mini、单线程 · cargo run -p bench-compare',
-    ja: 'ネイティブ — Apple M4 Pro Mac mini・シングルスレッド · cargo run -p bench-compare',
+    en: 'Native — Apple M6 Mac mini, single thread · cargo run -p bench-compare',
+    zh: '原生 —— Apple M6 Mac mini、单线程 · cargo run -p bench-compare',
+    ja: 'ネイティブ — Apple M6 Mac mini・シングルスレッド · cargo run -p bench-compare',
   },
   'perf.corpus.zh': { en: 'Chinese prose (4.3 KB)', zh: '中文散文（4.3 KB）', ja: '中国語の文章（4.3 KB）' },
   'perf.corpus.ja': { en: 'Japanese prose (4.6 KB)', zh: '日文散文（4.6 KB）', ja: '日本語の文章（4.6 KB）' },
@@ -167,14 +167,14 @@ const dict: Dict = {
   'perf.caption.label': { en: 'Table 2.', zh: '表 2.', ja: '表 2.' },
   'perf.caption.browser.label': { en: 'Table 1.', zh: '表 1.', ja: '表 1.' },
   'perf.caption.browser': {
-    en: 'encode(). tiktoken-fast is another wasm build, gpt-tokenizer the fastest JavaScript tokenizer, js-tiktoken the most downloaded. tiktoken-fast comes within about 10% on the two mixed-script rows once it has seen the text, and is 1.8–6.6× slower on a first encounter. The adversarial corpus never repeats a piece, which disables every implementation’s memoisation; the lead holds there too.',
-    zh: 'encode()。tiktoken-fast 是另一个 wasm 分词器，gpt-tokenizer 是浏览器里最快的 JavaScript 分词器，js-tiktoken 是下载量最大的。两行混排语料在 tiktoken-fast 见过之后差距约 10%，首次遇到时它慢 1.8–6.6 倍。对抗语料不含任何重复片段，各实现的缓存全部失效，领先依然成立。',
-    ja: 'encode()。tiktoken-fast は別の wasm 実装、gpt-tokenizer は最速の JavaScript トークナイザー、js-tiktoken はダウンロード数首位のものです。混在文字の 2 行では、tiktoken-fast は一度見たテキストなら約 10% の差まで迫り、初見では 1.8〜6.6 倍遅くなります。敵対的コーパスは断片の繰り返しを一切含まず、各実装のメモ化を無効にしますが、優位は変わりません。',
+    en: 'encode(). tiktoken-fast is another wasm build, gpt-tokenizer the fastest JavaScript tokenizer, js-tiktoken the most downloaded. tiktoken-fast comes within 7–15% on the two mixed-script rows once it has seen the text; on a first encounter it was 1.8–6.6× slower (5.2.0 on an Apple M4 Pro). The adversarial corpus never repeats a piece, which disables every implementation’s memoisation; the lead holds there too.',
+    zh: 'encode()。tiktoken-fast 是另一个 wasm 分词器，gpt-tokenizer 是浏览器里最快的 JavaScript 分词器，js-tiktoken 是下载量最大的。两行混排语料在 tiktoken-fast 见过之后差距为 7%–15%；首次处理时，它的用时是本库的 1.8–6.6 倍（用 5.2.0 在 Apple M4 Pro 上测得）。对抗语料不含任何重复片段，各实现的缓存全部失效，领先依然成立。',
+    ja: 'encode()。tiktoken-fast は別の wasm 実装、gpt-tokenizer は最速の JavaScript トークナイザー、js-tiktoken はダウンロード数首位のものです。混在文字の 2 行では、tiktoken-fast は一度見たテキストなら7〜15% の差まで迫ります。初めて処理するテキストでは 1.8〜6.6 倍の時間がかかりました（5.2.0、Apple M4 Pro での測定）。敵対的コーパスは断片の繰り返しを一切含まず、各実装のメモ化を無効にしますが、優位は変わりません。',
   },
   'perf.caption': {
-    en: 'Rust rivals, same corpora, encode(). Against tiktoken-rs the rows here are 36–83×; against fastokens, 1.5–12×. Texts of 32 KiB and more also run on several threads by default: 3× ahead of fastokens on a 200 KB book.',
-    zh: 'Rust 同行对比，同一批语料，encode()。这几行比 tiktoken-rs 快 36–83 倍，比 fastokens 快 1.5–12 倍。32 KiB 及以上的文本默认还会用多个线程：200 KB 书籍比 fastokens 快 3 倍。',
-    ja: 'Rust 実装との比較、同一コーパス、encode()。ここの各行は tiktoken-rs の 36〜83 倍、fastokens の 1.5〜12 倍。32 KiB 以上のテキストは既定で複数スレッドでも処理され、200 KB の書籍では fastokens の 3 倍です。',
+    en: 'Rust rivals, same corpora, encode(). Against tiktoken-rs the rows here are 31–76×; against fastokens, 1.6–11×. Texts of 32 KiB and more also run on several threads by default: 1.8× ahead of fastokens on a 200 KB book.',
+    zh: 'Rust 同行对比，同一批语料，encode()。这几行比 tiktoken-rs 快 31–76 倍，比 fastokens 快 1.6–11 倍。32 KiB 及以上的文本默认还会用多个线程：编码 200 KB 的书，速度是 fastokens 的 1.8 倍。',
+    ja: 'Rust 実装との比較、同一コーパス、encode()。ここの各行は tiktoken-rs の 31〜76 倍、fastokens の 1.6〜11 倍。32 KiB 以上のテキストは既定で複数スレッドでも処理され、200 KB の書籍では fastokens の 1.8 倍です。',
   },
 
   // install
@@ -235,7 +235,7 @@ const LATIN = /[0-9A-Za-z]/
  * "特殊 token 表" are single terms, and a fold there reads as a mistake. Make
  * exactly that space non-breaking and leave everything else alone.
  *
- * A space between two Latin words ("Apple M4 Pro Mac mini") is a real separator
+ * A space between two Latin words ("Apple M6 Mac mini") is a real separator
  * and stays breakable.
  *
  * Deliberately a plain string transform: emitting `<wbr>` or splitting into
