@@ -17,7 +17,7 @@
 >
 > **5.3、5.4 への更新**：コードの変更は不要で、token ID も変わりません。どちらも機能の追加だけです（5.3 で `TextMemo`、5.4 で `encode_into` と x86_64 向けの AVX2 対応を追加）。詳細は [CHANGELOG](tiktoken/CHANGELOG.md#540---2026-11-25) を参照してください。
 
-rust-tiktoken は Rust 製の BPE トークナイザーで最速の実装です。WebAssembly バインディングも提供しています。OpenAI の [tiktoken](https://github.com/openai/tiktoken) や主要なオープンモデル（Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）のトークナイザーと互換性があり、そのまま置き換えられます。ASCII と CJK の分割にはそれぞれ手書きのスキャナーを使います。語彙はキーの長さ別に格納し、分割した文字列ごとに処理結果を再利用します。CJK の文章を含む測定で、処理速度はネイティブ版が tiktoken-rs の 22〜83 倍、fastokens の 1.5〜12 倍、ブラウザ版が gpt-tokenizer の 5.8〜7.0 倍です。
+rust-tiktoken は Rust 製の BPE トークナイザーで最速の実装です。WebAssembly バインディングも提供しています。OpenAI の [tiktoken](https://github.com/openai/tiktoken) や主要なオープンモデル（Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）のトークナイザーと互換性があり、そのまま置き換えられます。ASCII と CJK の分割にはそれぞれ手書きのスキャナーを使います。語彙はキーの長さ別に格納し、分割した文字列ごとに処理結果を再利用します。CJK の文章を含む測定で、処理速度はApple M6 のネイティブ版が tiktoken-rs の 22〜76 倍、fastokens の 1.6〜11 倍、ブラウザ版が gpt-tokenizer の 6.0〜7.8 倍です。
 
 ## workspace 内の crate
 
@@ -33,7 +33,7 @@ rust-tiktoken は Rust 製の BPE トークナイザーで最速の実装です�
 
 - **実行時に正規表現を使わない**：各エンコーディングの分割規則は、生成した Unicode 表を参照するスキャナーで再現する。cl100k 系と o200k 系では SIMD（NEON、SSE2 または AVX2、wasm simd128）で 64 バイトずつ読み、分割位置を求める。実行時に正規表現は使わず、`regex` crate はスキャナーのテストで結果を照合するためだけに使う
 - **20 エンコーディング・153 モデル・11 社**：OpenAI（GPT-4/4o/4.1/4.5、GPT-5.x、GPT-6.x、o1/o3/o4-mini、gpt-oss）、Llama 3/4、DeepSeek V3/V4、Qwen 2〜3.8、Mistral（Large 4 を含む）、Kimi K2/K3、GLM-4/5、MiniMax M2/M3。このほか米ドルでの料金見積もりにも対応し、見積もりは Anthropic と Google のモデルも対象
-- **繰り返しのテキスト**：同じテキストを何度も処理する場合は、`enc.memo(max_bytes)` で `TextMemo` を作ると、保存済みの結果を再利用できる。200 KB の書籍では再エンコードに 110 µs かかるところ、保存済みの結果は 3.5 µs で返る。`encode` 自体はテキストも結果も保存しない
+- **繰り返しのテキスト**：同じテキストを何度も処理する場合は、`enc.memo(max_bytes)` で `TextMemo` を作ると、保存済みの結果を再利用できる。200 KB の書籍では再エンコードに 87 µs かかるところ、保存済みの結果は 3.3 µs で返る。`encode` 自体はテキストも結果も保存しない
 - **軽量で移植しやすい**：全 20 種類の語彙データは合計 7.8 MB で、不要な語彙は個別に除外できる。cl100k だけなら 373 KB で、Cargo がダウンロードするのも有効にした提供元のデータだけ。語彙をキーの長さ別に格納し、分割した文字列ごとに結果を再利用する。BPE のマージには線形走査とヒープを使い分ける。長文は Rust 標準ライブラリだけで実装したスレッドプールで並列に処理し、`count()` はメモリを確保せずに token 数を数える。実装はすべて Rust で、C への依存はなく、実行時に依存するのは `ruzstd` と語彙データの crate だけ。wasm 版は単体で動作する
 
 API の詳細、対応モデルの一覧、ベンチマークは各 crate の README に掲載しています（[`tiktoken/`](tiktoken/README.md)、[`tiktoken-wasm/`](tiktoken-wasm/README.md)）。
@@ -79,7 +79,7 @@ const tokens = enc.encode('hello world')
 
 ## パフォーマンス
 
-Apple M4 Pro Mac mini の単一スレッドで測定した `encode` の速度は、tiktoken-rs の 22〜83 倍、Python 版 tiktoken の 43〜92 倍です。tiktoken-rs 比では、ASCII で 22〜83 倍、中国語と日本語の文章で 50〜82 倍、繰り返しを排した CJK の敵対的コーパスで 36 倍です。fastokens 比では単一スレッドで 1.5〜12 倍、既定のスレッド数で 200 KB の書籍を処理すると 3 倍です。ブラウザでの wasm 版の速度は、gpt-tokenizer の 5.8〜7.0 倍、tiktoken-fast の 1.1〜2.5 倍です。測定結果の一覧と測定方法は [`tiktoken/README.md#performance`](tiktoken/README.md#performance) を参照してください。
+Apple M6 Mac mini の単一スレッドで測定した `encode` の速度は、tiktoken-rs の 22〜76 倍、Python 版 tiktoken の 29〜85 倍です。tiktoken-rs 比では、ASCII で 22〜76 倍、中国語と日本語の文章で 50〜73 倍、繰り返しを排した CJK の敵対的コーパスで 31 倍です。fastokens 比では単一スレッドで 1.6〜11 倍、既定のスレッド数で 200 KB の書籍を処理すると 1.8 倍です。ブラウザでの wasm 版の速度は、4 KB 以上のテキストで gpt-tokenizer の 6.0〜7.8 倍、tiktoken-fast の 1.1〜2.0 倍です。測定結果の一覧と測定方法は [`tiktoken/README.md#performance`](tiktoken/README.md#performance) を参照してください。
 
 ## ビルド
 

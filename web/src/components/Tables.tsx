@@ -54,27 +54,27 @@ export function EncodingTable() {
 // Benchmark data — one full pass over the corpus, cl100k_base, warmup then
 // median of 9 rounds, token outputs asserted identical across implementations
 // before anything is timed. Corpora are byte-identical in every harness.
-//   browser — Apple M4 Pro Mac mini, Chromium: `npm run bench` in web/
-//   native  — Apple M4 Pro Mac mini, single thread: `TIKTOKEN_THREADS=1 cargo run -p bench-compare`;
+//   browser — Apple M6 Mac mini, Chromium: `npm run bench` in web/
+//   native  — Apple M6 Mac mini, single thread: `TIKTOKEN_THREADS=1 cargo run -p bench-compare`;
 //             fastokens from a separate same-process harness
 // Corpus labels are i18n'd; the numbers are not.
 
 const BROWSER: { key: string; ours: string; fast: string; gpt: string; js: string }[] = [
-  { key: 'zh', ours: '4.8 µs', fast: '6.4 µs', gpt: '31.9 µs', js: '6,625 µs' },
-  { key: 'ja', ours: '4.2 µs', fast: '6.6 µs', gpt: '29.2 µs', js: '12,825 µs' },
-  { key: 'uni', ours: '6.3 µs', fast: '7.0 µs', gpt: '40.3 µs', js: '3,975 µs' },
-  { key: 'varied', ours: '6.1 µs', fast: '6.7 µs', gpt: '42.2 µs', js: '2,756 µs' },
-  { key: 'ascii', ours: '47.7 µs', fast: '118 µs', gpt: '277 µs', js: '9,638 µs' },
-  { key: 'code', ours: '5.1 µs', fast: '8.9 µs', gpt: '30.4 µs', js: '1,120 µs' },
+  { key: 'zh', ours: '3.4 µs', fast: '5.0 µs', gpt: '26.5 µs', js: '4,590 µs' },
+  { key: 'ja', ours: '2.9 µs', fast: '5.3 µs', gpt: '21.4 µs', js: '8,820 µs' },
+  { key: 'uni', ours: '4.6 µs', fast: '5.3 µs', gpt: '32.6 µs', js: '2,620 µs' },
+  { key: 'varied', ours: '4.5 µs', fast: '4.8 µs', gpt: '31.5 µs', js: '2,050 µs' },
+  { key: 'ascii', ours: '38.6 µs', fast: '78.5 µs', gpt: '230 µs', js: '4,560 µs' },
+  { key: 'code', ours: '4.0 µs', fast: '7.1 µs', gpt: '25.9 µs', js: '527 µs' },
 ]
 
 const NATIVE: { key: string; ours: string; fastokens: string; rs: string; py: string }[] = [
-  { key: 'zh', ours: '2.0 µs', fastokens: '8.0 µs', rs: '97.8 µs', py: '114 µs' },
-  { key: 'ja', ours: '1.4 µs', fastokens: '17.2 µs', rs: '119 µs', py: '131 µs' },
-  { key: 'uni', ours: '2.5 µs', fastokens: '3.9 µs', rs: '108 µs', py: '122 µs' },
-  { key: 'varied', ours: '2.6 µs', fastokens: '5.3 µs', rs: '94.0 µs', py: '114 µs' },
-  { key: 'ascii', ours: '19.9 µs', fastokens: '35.6 µs', rs: '955 µs', py: '1,100 µs' },
-  { key: 'code', ours: '1.9 µs', fastokens: '3.9 µs', rs: '163 µs', py: '179 µs' },
+  { key: 'zh', ours: '1.4 µs', fastokens: '6.2 µs', rs: '71.7 µs', py: '81.9 µs' },
+  { key: 'ja', ours: '1.2 µs', fastokens: '12.9 µs', rs: '86.7 µs', py: '96.0 µs' },
+  { key: 'uni', ours: '1.9 µs', fastokens: '3.3 µs', rs: '80.2 µs', py: '87.5 µs' },
+  { key: 'varied', ours: '2.1 µs', fastokens: '4.3 µs', rs: '64.7 µs', py: '74.9 µs' },
+  { key: 'ascii', ours: '15.9 µs', fastokens: '30.1 µs', rs: '701 µs', py: '823 µs' },
+  { key: 'code', ours: '1.5 µs', fastokens: '3.2 µs', rs: '115 µs', py: '129 µs' },
 ]
 
 export function BrowserPerfTable() {

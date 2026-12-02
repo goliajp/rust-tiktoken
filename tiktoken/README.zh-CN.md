@@ -8,7 +8,7 @@
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md)
 
-tiktoken 是速度最快的 Rust BPE 分词器。原生编码速度是 tiktoken-rs 的 22〜83 倍（中日文文章为 50〜82 倍）、fastokens 的 1.5〜12 倍。在浏览器中，wasm 版本的编码速度是 gpt-tokenizer 的 5.8〜7.0 倍。分词器用手写扫描器处理 ASCII 和 CJK，按键长组织词表，并缓存整个片段的编码结果供重复使用。本库兼容 OpenAI [tiktoken](https://github.com/openai/tiktoken)，支持所有主流大语言模型的分词器，包括 OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM 和 MiniMax。
+tiktoken 是速度最快的 Rust BPE 分词器。在 Apple M6 上，原生编码速度是 tiktoken-rs 的 22〜76 倍（中日文文章为 50〜73 倍）、fastokens 的 1.6〜11 倍。在浏览器中处理 4 KB 以上的文本时，wasm 版本的编码速度是 gpt-tokenizer 的 6.0〜7.8 倍。分词器用手写扫描器处理 ASCII 和 CJK，按键长组织词表，并缓存整个片段的编码结果供重复使用。本库兼容 OpenAI [tiktoken](https://github.com/openai/tiktoken)，支持所有主流大语言模型的分词器，包括 OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM 和 MiniMax。
 
 ## 特性
 
@@ -23,60 +23,84 @@ tiktoken 是速度最快的 Rust BPE 分词器。原生编码速度是 tiktoken-
 
 测试程序在计时前逐一核对各实现输出的 token，确认完全一致后才开始计时。每轮处理一次完整语料，表中耗时取预热后 9 轮测量的中位数。各测试程序（`bench-compare/`、`benches/bench_python.py`、`web/bench/`）使用的语料逐字节相同。
 
-#### 原生单线程 `encode` 性能（Apple M4 Pro Mac mini）
+#### 原生单线程 `encode` 性能（Apple M6 Mac mini）
 
 `TIKTOKEN_THREADS=1 cargo run --release -p bench-compare`
 
 | 语料 | Python tiktoken 0.14 | tiktoken-rs 0.12 | **tiktoken** | 相对 tiktoken-rs 的速度倍数 | 相对 Python 的速度倍数 |
 |---|---|---|---|---|---|
-| 短文本（13 B）| 1.3 µs | 602 ns | **28 ns** | **22x** | **46x** |
-| 中等文本（900 B）| 23.2 µs | 19.8 µs | **431 ns** | **46x** | **54x** |
-| 英文文章（45 KB）| 1,100 µs | 955 µs | **19.9 µs** | **48x** | **55x** |
-| 中文文章（4.3 KB）| 114 µs | 97.8 µs | **2.0 µs** | **50x** | **58x** |
-| 日文文章（4.6 KB）| 131 µs | 119 µs | **1.4 µs** | **82x** | **91x** |
-| CJK 混排 ×50（4.5 KB）| 122 µs | 108 µs | **2.5 µs** | **43x** | **49x** |
-| 无重复片段的 CJK 对抗语料（3.9 KB）| 114 µs | 94.0 µs | **2.6 µs** | **36x** | **43x** |
-| 代码（3.9 KB）| 179 µs | 163 µs | **1.9 µs** | **83x** | **92x** |
+| 短文本（13 B）| 560 ns | 417 ns | **19 ns** | **22x** | **29x** |
+| 中等文本（900 B）| 16.6 µs | 14.5 µs | **354 ns** | **41x** | **47x** |
+| 英文文章（45 KB）| 823 µs | 701 µs | **15.9 µs** | **44x** | **52x** |
+| 中文文章（4.3 KB）| 81.9 µs | 71.7 µs | **1.4 µs** | **50x** | **57x** |
+| 日文文章（4.6 KB）| 96.0 µs | 86.7 µs | **1.2 µs** | **73x** | **81x** |
+| CJK 混排 ×50（4.5 KB）| 87.5 µs | 80.2 µs | **1.9 µs** | **42x** | **45x** |
+| 无重复片段的 CJK 对抗语料（3.9 KB）| 74.9 µs | 64.7 µs | **2.1 µs** | **31x** | **36x** |
+| 代码（3.9 KB）| 129 µs | 115 µs | **1.5 µs** | **76x** | **85x** |
 
-使用 o200k_base 时，本库的单线程速度是 tiktoken-rs 的 12〜80 倍。`count()` 无需分配 ID 向量，处理短文本时比 `encode` 最多快 36%，处理长文本时两者速度相近。使用默认线程数时，编码 45 KB 的文本耗时 6.2 µs。
+使用 o200k_base 时，本库的单线程速度是 tiktoken-rs 的 12〜72 倍。`count()` 无需分配 ID 向量，处理 13 字节的文本时比 `encode` 快约三分之一，处理中日文时最多快 14%，其余语料上两者速度相近。使用默认线程数时，编码 45 KB 的文本耗时 9.4 µs。数值为 2026-12-02 三次测量的中位数，Python 的耗时通过它自己的 API 测得。
 
-#### 各高性能实现的单线程 `encode` 耗时（Apple M4 Pro Mac mini，cl100k_base）
+#### 各高性能实现的单线程 `encode` 耗时（Apple M6 Mac mini，cl100k_base）
 
-我们将找到的所有可能更快的实现纳入比较，使用独立于 `bench-compare` 的测试程序。在同一进程中，各实现处理相同的输入，计时前同样逐一核对 token ID。表中耗时取 3 次测量的中位数，`tiktoken` 使用 crates.io 发布的 5.2.0 版。
+我们将找到的所有可能更快的实现纳入比较，使用独立于 `bench-compare` 的测试程序。在同一进程中，各实现处理相同的输入，计时前同样逐一核对 token ID。表中耗时取 2026-12-02 两次或三次测量的中位数，`tiktoken` 是 5.7.3 版（5.7.4 只改动了 x86-64 的代码）。
 
-| 语料 | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.6 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 | [bpe-openai](https://crates.io/crates/bpe-openai) 0.3 |
+| 语料 | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 | [bpe-openai](https://crates.io/crates/bpe-openai) 0.3 |
 |---|---|---|---|---|---|---|---|
-| 短文本（13 B）| **25 ns** | 61 ns | 112 ns | 42 ns | 32 ns | 27 ns | 147 ns |
-| 中等文本（900 B）| **431 ns** | 750 ns | 733 ns | 606 ns | 1.3 µs | 1.0 µs | 8.2 µs |
-| 英文文章（45 KB）| **19.9 µs** | 35.6 µs | 32.3 µs | 29.9 µs | 61.2 µs | 49.5 µs | 405 µs |
-| 中文文章（4.3 KB）| **2.0 µs** | 8.0 µs | 4.3 µs | 12.9 µs | 10.1 µs | 12.2 µs | 37.7 µs |
-| 日文文章（4.6 KB）| **1.4 µs** | 17.2 µs | 4.1 µs | 18.8 µs | 15.8 µs | 22.8 µs | 41.1 µs |
-| CJK 混排 ×50（4.5 KB）| **2.6 µs** | 3.9 µs | 5.8 µs | 17.8 µs | 12.7 µs | 18.9 µs | 40.0 µs |
-| 无重复片段的 CJK 对抗语料（3.9 KB）| **2.7 µs** | 5.3 µs | 5.4 µs | 17.2 µs | 15.3 µs | 19.4 µs | 56.1 µs |
-| 代码（3.9 KB）| **1.9 µs** | 3.9 µs | 3.4 µs | 2.8 µs | 6.1 µs | 6.6 µs | 46.1 µs |
-| 英文书籍（200 KB）| **111 µs** | 184 µs | 205 µs | 144 µs | 341 µs | 715 µs | 2,854 µs |
-| Rust 源码（100 KB）| **56.1 µs** | 95.8 µs | 97.6 µs | 79.8 µs | 181 µs | 263 µs | 1,412 µs |
+| 短文本（13 B）| **19 ns** | 50 ns | 82 ns | 30 ns | 26 ns | 22 ns | 115 ns |
+| 中等文本（900 B）| **348 ns** | 624 ns | 576 ns | 467 ns | 1.1 µs | 842 ns | 6.2 µs |
+| 英文文章（45 KB）| **16.0 µs** | 30.1 µs | 25.9 µs | 24.0 µs | 52.4 µs | 40.4 µs | 301 µs |
+| 中文文章（4.3 KB）| **1.6 µs** | 6.2 µs | 3.4 µs | 10.6 µs | 8.4 µs | 10.0 µs | 29.5 µs |
+| 日文文章（4.6 KB）| **1.1 µs** | 12.9 µs | 3.2 µs | 14.8 µs | 13.0 µs | 18.5 µs | 33.5 µs |
+| CJK 混排 ×50（4.5 KB）| **2.1 µs** | 3.3 µs | 4.6 µs | 14.3 µs | 9.9 µs | 14.7 µs | 32.9 µs |
+| 无重复片段的 CJK 对抗语料（3.9 KB）| **2.0 µs** | 4.3 µs | 4.3 µs | 14.0 µs | 10.7 µs | 15.2 µs | 39.9 µs |
+| 代码（3.9 KB）| **1.6 µs** | 3.2 µs | 2.8 µs | 2.2 µs | 5.1 µs | 5.3 µs | 32.7 µs |
+| 英文书籍（200 KB）| **86.6 µs** | 152 µs | 136 µs | 110 µs | 262 µs | 564 µs | 2,070 µs |
+| Rust 源码（100 KB）| **44.7 µs** | 80.4 µs | 69.5 µs | 61.1 µs | 140 µs | 194 µs | 1,050 µs |
 
-- 本库的单线程速度是 fastokens 的 1.5〜12 倍。使用默认线程数时，fastokens 编码英文书籍耗时 50.3 µs，编码 Rust 源码耗时 36.3 µs。本库分别耗时 16.7 µs 和 12.5 µs，速度分别是 fastokens 的 3.0 倍和 2.9 倍
-- 编码 13 字节的字符串时，magi-tokenizer 与本库的耗时相差 4%〜12%
-- 清空缓存后首次以单线程编码时，本库的速度是 fastokens 的 1.7〜6.2 倍（英文书籍分别耗时 228 µs 和 392 µs）。输入超过 13 字节时，本库的速度至少是其余各库的 1.17 倍。输入恰好为 13 字节时，有几个库的耗时都等于计时器的最小刻度（42 ns）。使用默认线程数编码英文书籍时，如果 fastokens 的 worker 保留了缓存，本库仍快 8%〜20%
-- 表中 toks 的成绩使用了关闭全文缓存的配置。启用缓存后，toks 再次处理相同文本时会直接返回已有结果，速度是本库重新编码的 3〜20 倍。本库的 [`CoreBpe::memo`](#重复文本) 也支持全文缓存。在这组语料上使用 cl100k 和 o200k 时，直接返回缓存的 ID，速度是 toks 全文缓存的 1.3〜6 倍。如果和 toks 一样将 ID 复制到缓冲区，本库处理 45 KB 文本时比 toks 慢 10%，处理 13 字节文本时速度是 toks 的 5 倍，其他结果介于两者之间
-- 测试还涵盖 tiktoken-rs、tokensim、riptoken、kitoken、basetenkenizer 和 Hugging Face tokenizers 0.23。在每项有计时结果的测试中，本库的速度至少是这些库的 3.4 倍。Hugging Face 0.23 和 kitoken 处理 Rust 源码时输出的 ID 不一致，因此这项测试没有记录两者的耗时。Gigatoken 只能从 Python 调用，计入调用开销后，本库的速度是它的 1.4〜11 倍
+- 本库的单线程速度是 fastokens 的 1.6〜11 倍。使用默认线程数时，fastokens 编码英文书籍耗时 81.8 µs，编码 Rust 源码耗时 45.4 µs。本库分别耗时 46.7 µs 和 25.2 µs，速度都是 fastokens 的 1.8 倍
+- 编码 13 字节的字符串时，magi-tokenizer 与本库的耗时相差 10%〜25%
+- 清空缓存后首次以单线程编码时，本库的速度是 fastokens 的 1.5〜5.7 倍（英文书籍分别耗时 182 µs 和 294 µs）。输入超过 13 字节时，其余各库中最接近的是 toks：使用 cl100k 时本库的速度至少是它的 1.2 倍，使用 o200k 编码英文书籍时只快 4%。输入恰好为 13 字节时，有几个库的耗时都等于计时器的最小刻度（42 ns）。使用默认线程数编码英文书籍时，如果 fastokens 的 worker 保留了缓存，本库仍快 2%〜10%
+- 表中 toks 的成绩使用了关闭全文缓存的配置。启用缓存后，toks 再次处理相同文本时会直接返回已有结果，输入超过 13 字节时速度是本库重新编码的 8〜20 倍。本库的 [`CoreBpe::memo`](#重复文本) 也支持全文缓存。在这组语料上使用 cl100k 和 o200k 时，直接返回缓存的 ID，速度是 toks 全文缓存的 1.4〜8 倍。如果和 toks 一样将 ID 复制到缓冲区，本库处理 45 KB 文本时比 toks 慢 7%，处理 13 字节文本时速度是 toks 的 7 倍，其他结果介于两者之间
+- 测试还涵盖 tiktoken-rs、tokensim、riptoken、kitoken、basetenkenizer 和 Hugging Face tokenizers 0.23。在每项有计时结果的测试中，本库的速度至少是这些库的 3.8 倍。Hugging Face 0.23 和 kitoken 处理 Rust 源码时输出的 ID 不一致，因此这项测试没有记录两者的耗时。Gigatoken 只能从 Python 调用，计入调用开销后，本库的速度是它的 1.5〜10 倍
 
-#### 浏览器性能（Apple M4 Pro Mac mini，Chromium）
+#### x86-64 上的单线程 `encode` 耗时（Intel Core i7-10700K，Linux，cl100k_base）
+
+测试程序和核对方式与上一节相同，`tiktoken` 是 5.7.4 版。表中耗时取 2026-12-03 两次测量的中位数，toks 关闭了全文缓存。
+
+| 语料 | **tiktoken** | [fastokens](https://crates.io/crates/fastokens) 0.3.7 | [HF tokenizers](https://crates.io/crates/tokenizers) 1.0-rc.5 | [toks](https://github.com/actual-computer/toks) 0.3.3 | [toktok-rs](https://crates.io/crates/toktok-rs) 0.5 | [magi-tokenizer](https://crates.io/crates/magi-tokenizer) 0.1 |
+|---|---|---|---|---|---|---|
+| 短文本（13 B）| **40 ns** | 125 ns | 206 ns | 71 ns | 48 ns | **40 ns** |
+| 中等文本（900 B）| **838 ns** | 1.4 µs | 1.9 µs | 1.1 µs | 1.6 µs | 1.9 µs |
+| 英文文章（45 KB）| **36.2 µs** | 61.0 µs | 80.4 µs | 52.8 µs | 76.0 µs | 92.3 µs |
+| 中文文章（4.3 KB）| **3.1 µs** | 14.1 µs | 8.7 µs | 17.6 µs | 21.3 µs | 27.2 µs |
+| 日文文章（4.6 KB）| **2.7 µs** | 27.7 µs | 7.6 µs | 25.2 µs | 29.7 µs | 51.7 µs |
+| CJK 混排 ×50（4.5 KB）| **4.2 µs** | 8.3 µs | 11.8 µs | 23.4 µs | 26.6 µs | 33.1 µs |
+| 无重复片段的 CJK 对抗语料（3.9 KB）| **4.6 µs** | 10.1 µs | 12.8 µs | 29.1 µs | 46.6 µs | 75.8 µs |
+| 代码（3.9 KB）| **3.5 µs** | 7.0 µs | 8.7 µs | 4.8 µs | 8.4 µs | 10.8 µs |
+| 英文书籍（200 KB）| 304 µs | 379 µs | 552 µs | **287 µs** | 506 µs | 1,440 µs |
+| Rust 源码（100 KB）| **151 µs** | 191 µs | 293 µs | 153 µs | 300 µs | 634 µs |
+
+- toks 在部分测试中更快。表中英文书籍一项，toks 的耗时比本库少 6%。首次处理某个文本时，toks 处理对抗语料的耗时少 26%〜30%，处理 900 字节文本的耗时少 10%。使用 o200k 首次处理时，toks 处理 900 字节文本的耗时不到本库的一半，处理英文书籍和代码的耗时少 7%〜13%。除此之外，两者处理英文书籍和 Rust 源码的耗时相差不超过 7%
+- 编码 13 字节的字符串时，magi-tokenizer 与本库耗时相同，首次调用的耗时比本库少 21%〜26%。使用 o200k 首次处理 900 字节文本时，magi-tokenizer 的耗时比本库少 19%，fastokens 少 6%
+- 在表中各项测试里，本库的速度是 fastokens 的 1.25〜10 倍。用 `bench-compare` 测量时，本库的速度是 tiktoken-rs 0.12 的 31〜83 倍
+- 使用默认线程数再次处理相同文本时，本库在每一项测试中都最快
+
+#### 浏览器性能（Apple M6 Mac mini，Chromium）
 
 在 `web/` 目录运行 `npm run bench`，即可比较本 crate 的 wasm 版本、另一款 wasm 分词器和两款主流 JavaScript 分词器。表中各列均为 `encode` 的耗时。
 
 | 语料 | tiktoken-fast 0.1 (wasm) | gpt-tokenizer 4.1 | js-tiktoken 1.0 | **tiktoken (wasm)** |
 |---|---|---|---|---|
-| 中文文章（4.3 KB）| 6.4 µs | 31.9 µs | 6,625 µs | **4.8 µs** |
-| 日文文章（4.6 KB）| 6.6 µs | 29.2 µs | 12,825 µs | **4.2 µs** |
-| CJK 混排 ×50（4.5 KB）| 7.0 µs | 40.3 µs | 3,975 µs | **6.3 µs** |
-| 无重复片段的 CJK 对抗语料（3.9 KB）| 6.7 µs | 42.2 µs | 2,756 µs | **6.1 µs** |
-| 英文文章（45 KB）| 118 µs | 277 µs | 9,638 µs | **47.7 µs** |
-| 代码（3.9 KB）| 8.9 µs | 30.4 µs | 1,120 µs | **5.1 µs** |
+| 中文文章（4.3 KB）| 5.0 µs | 26.5 µs | 4,590 µs | **3.4 µs** |
+| 日文文章（4.6 KB）| 5.3 µs | 21.4 µs | 8,820 µs | **2.9 µs** |
+| CJK 混排 ×50（4.5 KB）| 5.3 µs | 32.6 µs | 2,620 µs | **4.6 µs** |
+| 无重复片段的 CJK 对抗语料（3.9 KB）| 4.8 µs | 31.5 µs | 2,050 µs | **4.5 µs** |
+| 英文文章（45 KB）| 78.5 µs | 230 µs | 4,560 µs | **38.6 µs** |
+| 代码（3.9 KB）| 7.1 µs | 25.9 µs | 527 µs | **4.0 µs** |
+| 中等文本（900 B）| 1.8 µs | 4.5 µs | 90.8 µs | **1.2 µs** |
+| 短文本（13 B）| 100 ns | 120 ns | 2.9 µs | **70 ns** |
 
-处理两组混合文字语料时，tiktoken-fast 如果已经编码过相同的输入，与本库的速度差距就在约 10% 以内。首次处理这些语料时，本库的速度是它的 1.8〜6.6 倍。在 Safari 中，本库的速度是 gpt-tokenizer 的 3.3〜7.9 倍、tiktoken-fast 的 1.5〜2.2 倍。
+处理两组混合文字语料时，tiktoken-fast 如果已经编码过相同的输入，与本库的速度差距就只有 7%〜15%。下面两项是更早的测量结果（5.2.0，Apple M4 Pro）：首次处理某个语料时，本库的速度是 tiktoken-fast 的 1.8〜6.6 倍；在 Safari 中，本库的速度是 gpt-tokenizer 的 3.3〜7.9 倍、tiktoken-fast 的 1.5〜2.2 倍。
 
 对抗语料中的每个片段都只出现一次，各实现都无法复用缓存的结果。本库在这组语料上同样更快。
 
