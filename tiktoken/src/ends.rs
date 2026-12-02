@@ -126,7 +126,7 @@ impl Engine<'_> {
             // SAFETY: the CPU has the features
             return unsafe { self.ends_windows_v3(kind, text, ids, ends, base) };
         }
-        self.ends_windows::<false>(kind, text, ids, ends, base);
+        self.ends_windows_baseline(kind, text, ids, ends, base);
     }
 
     #[inline(always)]
@@ -141,6 +141,19 @@ impl Engine<'_> {
         let mut sink = EndsSink::<V3>::new(self, ids, ends, base, id_capacity(text));
         window_dispatch(self.pre, kind, text, &mut sink);
         sink.finish();
+    }
+
+    #[cfg_attr(target_arch = "x86_64", inline(never))]
+    #[cfg_attr(not(target_arch = "x86_64"), inline(always))]
+    fn ends_windows_baseline(
+        &self,
+        kind: WindowKind,
+        text: &str,
+        ids: &mut Vec<u32>,
+        ends: &mut Vec<usize>,
+        base: usize,
+    ) {
+        self.ends_windows::<false>(kind, text, ids, ends, base);
     }
 
     /// [`ends_windows`](Self::ends_windows) compiled for x86-64-v3.
