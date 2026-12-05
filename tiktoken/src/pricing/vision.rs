@@ -15,8 +15,8 @@ pub enum ImageDetail {
 /// All current providers charge image inputs at the model's standard
 /// `input_per_1m` rate; this enum captures *how many tokens an image of
 /// `(width, height)` resolves to* per provider's published formula. Use
-/// [`Self::image_tokens`] to compute, or [`Model::estimate_image_cost`] for the
-/// end-to-end USD figure.
+/// [`Self::image_tokens`] to compute, or
+/// [`Model::estimate_image_cost`](super::Model::estimate_image_cost) for the USD cost.
 ///
 /// `#[non_exhaustive]`: providers change their image formulas, and each new
 /// formula is a new variant. Match with a `_` arm.

@@ -33,6 +33,12 @@ upgrading. Affected:
 Each change is detailed, with its differential-test evidence, in the version
 entries below.
 
+## [Unreleased]
+
+### Changed
+
+- Builds with all vocabulary features disabled have no runtime dependencies.
+
 ## [5.7.4] - 2026-12-03
 
 ### Performance
