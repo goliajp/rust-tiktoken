@@ -17,7 +17,7 @@
 >
 > **Upgrading to 5.3 or 5.4?** Nothing to change: both only add features (`TextMemo` in 5.3, `encode_into` and an AVX2 path on x86_64 in 5.4), and the token ids stay the same. Details: [CHANGELOG](tiktoken/CHANGELOG.md#540---2026-11-25).
 
-The fastest Rust BPE tokenizer, plus its WebAssembly bindings. Drop-in compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and the mainstream open models (Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax). Hand-written scanners for ASCII **and CJK**, a key-size-layered vocabulary and whole-piece memoisation make it **22–76x faster than tiktoken-rs** and **1.6–11x faster than fastokens** natively on an Apple M6, and **6.0–7.8x faster than gpt-tokenizer in the browser** — CJK prose included.
+A high-performance Rust BPE tokenizer with WebAssembly bindings. Drop-in compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and the mainstream open models (Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax). Hand-written scanners for ASCII **and CJK**, a key-size-layered vocabulary and whole-piece memoisation make it **22–76x faster than tiktoken-rs** and **1.6–11x faster than fastokens** natively on an Apple M6, and **6.0–7.8x faster than gpt-tokenizer in the browser** — CJK prose included.
 
 ## Crates in this workspace
 

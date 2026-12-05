@@ -8,7 +8,7 @@
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-The fastest Rust BPE tokenizer — 22–76x faster than tiktoken-rs natively (50–73x on Chinese and Japanese prose) and 1.6–11x faster than fastokens on an Apple M6, and 6.0–7.8x faster than gpt-tokenizer in the browser via wasm on texts of 4 KB and more. Hand-written scanners cover ASCII and CJK alike, the vocabulary is layered by key size, and repeated pieces are memoised whole. Compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and supports **all mainstream LLM tokenizers** — OpenAI, Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax.
+A high-performance Rust BPE tokenizer. In the benchmarks below, the native build on Apple M6 runs 22–76x faster than tiktoken-rs (50–73x on Chinese and Japanese prose) and 1.6–11x faster than fastokens. The wasm build runs 6.0–7.8x faster than gpt-tokenizer in the browser on texts of 4 KB or more. Hand-written scanners cover ASCII and CJK alike, the vocabulary is layered by key size, and repeated pieces are memoised whole. Compatible with OpenAI [tiktoken](https://github.com/openai/tiktoken) and supports **all mainstream LLM tokenizers** — OpenAI, Llama 3, DeepSeek, Qwen, Mistral, Kimi, GLM, MiniMax.
 
 ## Features
 
@@ -133,8 +133,9 @@ them. Two figures are older, from 5.2.0 on an Apple M4 Pro: on a first encounter
 tiktoken-fast is 1.8–6.6x slower, and in Safari the lead over gpt-tokenizer is
 3.3–7.9x, over tiktoken-fast 1.5–2.2x.
 
-The adversarial corpus never repeats a piece, which disables every
-implementation's memoisation; the lead holds there too.
+The adversarial corpus limits repeated pieces within each input. The browser
+table measures repeated calls, so those calls can still reuse work from
+earlier runs.
 
 <details>
 <summary>Why is it faster?</summary>

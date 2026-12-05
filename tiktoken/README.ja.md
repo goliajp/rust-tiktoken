@@ -8,7 +8,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | **日本語**
 
-tiktoken は Rust 製の BPE トークナイザーで最速の実装です。Apple M6 でのネイティブ版の速度は、tiktoken-rs の 22〜76 倍（中国語と日本語の文章では 50〜73 倍）、fastokens の 1.6〜11 倍です。ブラウザで動く wasm 版は、4 KB 以上のテキストで gpt-tokenizer の 6.0〜7.8 倍です。ASCII と CJK はいずれも手書きのスキャナーで分割します。語彙はキーの長さ別に格納し、同じ文字列が分割結果に再び現れたときは、その文字列全体の処理結果を再利用します。OpenAI の [tiktoken](https://github.com/openai/tiktoken) と互換性があり、主要な LLM のトークナイザー（OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）すべてに対応しています。
+tiktoken は高速な Rust 製 BPE トークナイザーです。Apple M6 でのネイティブ版の速度は、tiktoken-rs の 22〜76 倍（中国語と日本語の文章では 50〜73 倍）、fastokens の 1.6〜11 倍です。ブラウザで動く wasm 版は、4 KB 以上のテキストで gpt-tokenizer の 6.0〜7.8 倍です。ASCII と CJK はいずれも手書きのスキャナーで分割します。語彙はキーの長さ別に格納し、同じ文字列が分割結果に再び現れたときは、その文字列全体の処理結果を再利用します。OpenAI の [tiktoken](https://github.com/openai/tiktoken) と互換性があり、主要な LLM のトークナイザー（OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）すべてに対応しています。
 
 ## 特徴
 
@@ -102,7 +102,7 @@ o200k_base の処理速度は単一スレッドで tiktoken-rs の 12〜72 倍�
 
 複数の文字種が混在する 2 つのコーパスでは、処理済みの入力なら tiktoken-fast と tiktoken の速度差は 7〜15% まで縮まります。次の 2 つは以前の測定値です（5.2.0、Apple M4 Pro）。初めて処理する入力では tiktoken-fast は tiktoken の 1.8〜6.6 倍の時間がかかります。Safari での tiktoken の処理速度は gpt-tokenizer の 3.3〜7.9 倍、tiktoken-fast の 1.5〜2.2 倍です。
 
-敵対的コーパスでは、分割後の文字列が一度も重複しません。どの実装も保存済みの結果を再利用できないこの条件でも、tiktoken が最速です。
+敵対的コーパスは、1 回の入力内で同じ断片が現れる回数を抑えています。ブラウザの表では同じ入力を繰り返し処理するため、以前の呼び出しの結果を再利用できる場合があります。
 
 <details>
 <summary>なぜ速いのか</summary>
