@@ -45,6 +45,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # no vocabulary at all is a supported build (pricing tables only)
       - run: cargo build -p tiktoken --no-default-features
+      - name: Verify pricing-only runtime dependencies
+        run: |
+          graph=$(cargo tree -p tiktoken --no-default-features -e normal --prefix none --format '{p}')
+          printf '%s\n' "$graph"
+          [[ $graph == tiktoken\ v* && $graph != *$'\n'* ]]
       # `cargo build` does not fail on warnings and the strict clippy job below
       # only runs default features, so the vocabulary-free build was free to
       # accumulate them — it had 27. Lint it here, where it is exercised.

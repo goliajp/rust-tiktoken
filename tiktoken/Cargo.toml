@@ -49,28 +49,31 @@ vocab-moonshot = ["vocab-kimi_k2"]
 vocab-zhipu = ["vocab-glm4", "vocab-glm5"]
 vocab-minimax = ["vocab-minimax_m2"]
 
+# The decoder is only needed when embedded vocabulary data is enabled.
+vocab-decoder = ["dep:ruzstd"]
+
 # by vocabulary. Each pulls in the data crate of its vendor (one crate per
 # vendor, so cargo only downloads the vendors you use) and turns on that
 # vocabulary in it. The three with a dependency are rank-aligned extensions of
 # it and store only their tail, so enabling them enables the base as well.
-vocab-cl100k_base = ["dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/cl100k_base"]
-vocab-o200k_base = ["dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/o200k_base"]
-vocab-r50k_base = ["dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/r50k_base"]
-vocab-p50k_base = ["vocab-r50k_base", "dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/p50k_base"]
-vocab-llama3 = ["vocab-cl100k_base", "dep:tiktoken-vocab-meta", "tiktoken-vocab-meta/llama3"]
-vocab-llama4 = ["dep:tiktoken-vocab-meta", "tiktoken-vocab-meta/llama4"]
-vocab-deepseek_v3 = ["dep:tiktoken-vocab-deepseek", "tiktoken-vocab-deepseek/deepseek_v3"]
-vocab-qwen2 = ["dep:tiktoken-vocab-qwen", "tiktoken-vocab-qwen/qwen2"]
-vocab-qwen3_5 = ["dep:tiktoken-vocab-qwen", "tiktoken-vocab-qwen/qwen3_5"]
-vocab-mistral_v3 = ["dep:tiktoken-vocab-mistral", "tiktoken-vocab-mistral/mistral_v3"]
-vocab-mistral_v15 = ["dep:tiktoken-vocab-mistral", "tiktoken-vocab-mistral/mistral_v15"]
-vocab-kimi_k2 = ["dep:tiktoken-vocab-moonshot", "tiktoken-vocab-moonshot/kimi_k2"]
-vocab-glm4 = ["dep:tiktoken-vocab-zhipu", "tiktoken-vocab-zhipu/glm4"]
-vocab-glm5 = ["vocab-glm4", "dep:tiktoken-vocab-zhipu", "tiktoken-vocab-zhipu/glm5"]
-vocab-minimax_m2 = ["dep:tiktoken-vocab-minimax", "tiktoken-vocab-minimax/minimax_m2"]
+vocab-cl100k_base = ["vocab-decoder", "dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/cl100k_base"]
+vocab-o200k_base = ["vocab-decoder", "dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/o200k_base"]
+vocab-r50k_base = ["vocab-decoder", "dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/r50k_base"]
+vocab-p50k_base = ["vocab-decoder", "vocab-r50k_base", "dep:tiktoken-vocab-openai", "tiktoken-vocab-openai/p50k_base"]
+vocab-llama3 = ["vocab-decoder", "vocab-cl100k_base", "dep:tiktoken-vocab-meta", "tiktoken-vocab-meta/llama3"]
+vocab-llama4 = ["vocab-decoder", "dep:tiktoken-vocab-meta", "tiktoken-vocab-meta/llama4"]
+vocab-deepseek_v3 = ["vocab-decoder", "dep:tiktoken-vocab-deepseek", "tiktoken-vocab-deepseek/deepseek_v3"]
+vocab-qwen2 = ["vocab-decoder", "dep:tiktoken-vocab-qwen", "tiktoken-vocab-qwen/qwen2"]
+vocab-qwen3_5 = ["vocab-decoder", "dep:tiktoken-vocab-qwen", "tiktoken-vocab-qwen/qwen3_5"]
+vocab-mistral_v3 = ["vocab-decoder", "dep:tiktoken-vocab-mistral", "tiktoken-vocab-mistral/mistral_v3"]
+vocab-mistral_v15 = ["vocab-decoder", "dep:tiktoken-vocab-mistral", "tiktoken-vocab-mistral/mistral_v15"]
+vocab-kimi_k2 = ["vocab-decoder", "dep:tiktoken-vocab-moonshot", "tiktoken-vocab-moonshot/kimi_k2"]
+vocab-glm4 = ["vocab-decoder", "dep:tiktoken-vocab-zhipu", "tiktoken-vocab-zhipu/glm4"]
+vocab-glm5 = ["vocab-decoder", "vocab-glm4", "dep:tiktoken-vocab-zhipu", "tiktoken-vocab-zhipu/glm5"]
+vocab-minimax_m2 = ["vocab-decoder", "dep:tiktoken-vocab-minimax", "tiktoken-vocab-minimax/minimax_m2"]
 
 [dependencies]
-ruzstd = "^0.9"
+ruzstd = { version = "^0.9", optional = true }
 tiktoken-vocab-openai = { version = "1.0.0", path = "../vocabs/openai", optional = true }
 tiktoken-vocab-meta = { version = "1.0.0", path = "../vocabs/meta", optional = true }
 tiktoken-vocab-deepseek = { version = "1.0.0", path = "../vocabs/deepseek", optional = true }
@@ -83,6 +86,7 @@ tiktoken-vocab-minimax = { version = "1.0.0", path = "../vocabs/minimax", option
 [dev-dependencies]
 # only for reading the `tests/vocab-oracle/*.tiktoken.zst` reference files
 base64 = "^0.23"
+ruzstd = "^0.9"
 criterion = { version = "^0.8", features = ["html_reports"] }
 proptest = "^1"
 # reference implementation of the split patterns, and the source of the
