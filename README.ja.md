@@ -17,7 +17,7 @@
 >
 > **5.3、5.4 への更新**：コードの変更は不要で、token ID も変わりません。どちらも機能の追加だけです（5.3 で `TextMemo`、5.4 で `encode_into` と x86_64 向けの AVX2 対応を追加）。詳細は [CHANGELOG](tiktoken/CHANGELOG.md#540---2026-11-25) を参照してください。
 
-rust-tiktoken は Rust 製の BPE トークナイザーで最速の実装です。WebAssembly バインディングも提供しています。OpenAI の [tiktoken](https://github.com/openai/tiktoken) や主要なオープンモデル（Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）のトークナイザーと互換性があり、そのまま置き換えられます。ASCII と CJK の分割にはそれぞれ手書きのスキャナーを使います。語彙はキーの長さ別に格納し、分割した文字列ごとに処理結果を再利用します。CJK の文章を含む測定で、処理速度はApple M6 のネイティブ版が tiktoken-rs の 22〜76 倍、fastokens の 1.6〜11 倍、ブラウザ版が gpt-tokenizer の 6.0〜7.8 倍です。
+rust-tiktoken は WebAssembly バインディングを備えた高速な Rust 製 BPE トークナイザーです。OpenAI の [tiktoken](https://github.com/openai/tiktoken) や主要なオープンモデル（Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM、MiniMax）のトークナイザーと互換性があり、そのまま置き換えられます。ASCII と CJK の分割にはそれぞれ手書きのスキャナーを使います。語彙はキーの長さ別に格納し、分割した文字列ごとに処理結果を再利用します。CJK の文章を含む測定で、処理速度は Apple M6 のネイティブ版が tiktoken-rs の 22〜76 倍、fastokens の 1.6〜11 倍、ブラウザ版が gpt-tokenizer の 6.0〜7.8 倍です。
 
 ## workspace 内の crate
 

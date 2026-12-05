@@ -8,7 +8,7 @@
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md)
 
-tiktoken 是速度最快的 Rust BPE 分词器。在 Apple M6 上，原生编码速度是 tiktoken-rs 的 22〜76 倍（中日文文章为 50〜73 倍）、fastokens 的 1.6〜11 倍。在浏览器中处理 4 KB 以上的文本时，wasm 版本的编码速度是 gpt-tokenizer 的 6.0〜7.8 倍。分词器用手写扫描器处理 ASCII 和 CJK，按键长组织词表，并缓存整个片段的编码结果供重复使用。本库兼容 OpenAI [tiktoken](https://github.com/openai/tiktoken)，支持所有主流大语言模型的分词器，包括 OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM 和 MiniMax。
+tiktoken 是高性能 Rust BPE 分词器。在 Apple M6 上，原生编码速度是 tiktoken-rs 的 22〜76 倍（中日文文章为 50〜73 倍）、fastokens 的 1.6〜11 倍。在浏览器中处理 4 KB 以上的文本时，wasm 版本的编码速度是 gpt-tokenizer 的 6.0〜7.8 倍。分词器用手写扫描器处理 ASCII 和 CJK，按键长组织词表，并缓存整个片段的编码结果供重复使用。本库兼容 OpenAI [tiktoken](https://github.com/openai/tiktoken)，支持所有主流大语言模型的分词器，包括 OpenAI、Llama 3、DeepSeek、Qwen、Mistral、Kimi、GLM 和 MiniMax。
 
 ## 特性
 
@@ -102,7 +102,7 @@ tiktoken 是速度最快的 Rust BPE 分词器。在 Apple M6 上，原生编码
 
 处理两组混合文字语料时，tiktoken-fast 如果已经编码过相同的输入，与本库的速度差距就只有 7%〜15%。下面两项是更早的测量结果（5.2.0，Apple M4 Pro）：首次处理某个语料时，本库的速度是 tiktoken-fast 的 1.8〜6.6 倍；在 Safari 中，本库的速度是 gpt-tokenizer 的 3.3〜7.9 倍、tiktoken-fast 的 1.5〜2.2 倍。
 
-对抗语料中的每个片段都只出现一次，各实现都无法复用缓存的结果。本库在这组语料上同样更快。
+对抗语料尽量减少单条输入内的重复片段。浏览器表格测的是多次处理同一输入，后续调用仍可能复用前几次的计算结果。
 
 <details>
 <summary>为什么更快？</summary>

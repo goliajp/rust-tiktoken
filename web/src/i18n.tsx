@@ -46,9 +46,9 @@ const dict: Dict = {
   'front.title.b': { en: 'high-performance', zh: '高性能', ja: '高性能' },
   'front.title.c': { en: ' BPE tokenizer', zh: ' BPE 分词器', ja: ' BPE トークナイザー' },
   'front.abstract': {
-    en: 'Token counts drive billing, context limits and truncation, so a tokenizer has to be fast and exact at once. This one beats the fastest JavaScript tokenizers by 6.0–7.8× in the browser and tiktoken-rs by 22–76× natively, and each of its 20 encodings is checked byte-for-byte against the vendor’s own tokenizer — 53,275 differential cases, zero divergence. The playground below runs the published WebAssembly package itself, so both claims can be verified on this page.',
-    zh: 'token 数直接决定计费、上下文上限和截断位置，分词器必须又快又准。浏览器里，它比最快的 JavaScript 分词器快 6.0–7.8 倍；原生比 tiktoken-rs 快 22–76 倍。20 套编码逐一与厂商自己的分词器逐字节比对，53,275 组差分对照零分歧。下方试用区运行的就是发布的 WebAssembly 包本体 —— 这两件事都可以当场验证。',
-    ja: 'トークン数は課金・コンテキスト上限・打ち切り位置を直接決めるため、トークナイザーには速さと正確さの両方が要ります。本実装はブラウザ内で最速の JavaScript トークナイザーの 6.0〜7.8 倍、ネイティブでは tiktoken-rs の 22〜76 倍高速。20 のエンコーディングはすべてベンダー自身のトークナイザーとバイト単位で照合済みで、53,275 件の差分照合に相違はありません。下のプレイグラウンドは公開中の WebAssembly パッケージそのもの——どちらの主張もこのページで確かめられます。',
+    en: 'Token counts drive billing, context limits and truncation, so a tokenizer has to be fast and exact at once. In the benchmarks below, tiktoken runs 6.0–7.8× faster than gpt-tokenizer in the browser on texts of 4 KB or more, and 22–76× faster than tiktoken-rs on Apple M6. All 20 encodings are checked against their vendor tokenizers, with no differences in 53,275 cases. Try the published WebAssembly package in the playground below.',
+    zh: 'token 数直接决定计费、上下文上限和截断位置，分词器必须又快又准。在下方的基准测试中，浏览器处理 4 KB 及以上文本时，tiktoken 的速度是 gpt-tokenizer 的 6.0–7.8 倍。Apple M6 上的原生版速度是 tiktoken-rs 的 22–76 倍。20 套编码都与厂商分词器比对过，53,275 项用例的结果全部一致。下方试用区运行的是已发布的 WebAssembly 包。',
+    ja: 'トークン数は課金・コンテキスト上限・打ち切り位置を直接決めるため、トークナイザーには速さと正確さの両方が要ります。下のベンチマークでは、4 KB 以上のテキストをブラウザで処理したとき、tiktoken は gpt-tokenizer の 6.0〜7.8 倍の速度でした。Apple M6 のネイティブ版は tiktoken-rs の 22〜76 倍でした。20 のエンコーディングを各ベンダーのトークナイザーと照合し、53,275 件のテストで結果が一致しました。下のプレイグラウンドで、公開済みの WebAssembly パッケージを試せます。',
   },
   'front.fig.comparisons': {
     en: 'differential cases, zero divergence',
@@ -167,9 +167,9 @@ const dict: Dict = {
   'perf.caption.label': { en: 'Table 2.', zh: '表 2.', ja: '表 2.' },
   'perf.caption.browser.label': { en: 'Table 1.', zh: '表 1.', ja: '表 1.' },
   'perf.caption.browser': {
-    en: 'encode(). tiktoken-fast is another wasm build, gpt-tokenizer the fastest JavaScript tokenizer, js-tiktoken the most downloaded. tiktoken-fast comes within 7–15% on the two mixed-script rows once it has seen the text; on a first encounter it was 1.8–6.6× slower (5.2.0 on an Apple M4 Pro). The adversarial corpus never repeats a piece, which disables every implementation’s memoisation; the lead holds there too.',
-    zh: 'encode()。tiktoken-fast 是另一个 wasm 分词器，gpt-tokenizer 是浏览器里最快的 JavaScript 分词器，js-tiktoken 是下载量最大的。两行混排语料在 tiktoken-fast 见过之后差距为 7%–15%；首次处理时，它的用时是本库的 1.8–6.6 倍（用 5.2.0 在 Apple M4 Pro 上测得）。对抗语料不含任何重复片段，各实现的缓存全部失效，领先依然成立。',
-    ja: 'encode()。tiktoken-fast は別の wasm 実装、gpt-tokenizer は最速の JavaScript トークナイザー、js-tiktoken はダウンロード数首位のものです。混在文字の 2 行では、tiktoken-fast は一度見たテキストなら7〜15% の差まで迫ります。初めて処理するテキストでは 1.8〜6.6 倍の時間がかかりました（5.2.0、Apple M4 Pro での測定）。敵対的コーパスは断片の繰り返しを一切含まず、各実装のメモ化を無効にしますが、優位は変わりません。',
+    en: 'encode(). tiktoken-fast is another wasm build, gpt-tokenizer the fastest JavaScript tokenizer, js-tiktoken the most downloaded. tiktoken-fast comes within 7–15% on the two mixed-script rows once it has seen the text; on a first encounter it was 1.8–6.6× slower (5.2.0 on an Apple M4 Pro). The adversarial corpus limits repeated pieces within each input. Repeated calls in this table can still reuse work from earlier calls.',
+    zh: 'encode()。tiktoken-fast 是另一个 wasm 分词器，gpt-tokenizer 是浏览器里最快的 JavaScript 分词器，js-tiktoken 是下载量最大的。两行混排语料在 tiktoken-fast 见过之后差距为 7%–15%；首次处理时，它的用时是本库的 1.8–6.6 倍（用 5.2.0 在 Apple M4 Pro 上测得）。对抗语料尽量减少单条输入内的重复片段。此表多次处理同一输入，后续调用仍可能复用前几次的计算结果。',
+    ja: 'encode()。tiktoken-fast は別の wasm 実装、gpt-tokenizer は最速の JavaScript トークナイザー、js-tiktoken はダウンロード数首位のものです。混在文字の 2 行では、tiktoken-fast は一度見たテキストなら7〜15% の差まで迫ります。初めて処理するテキストでは 1.8〜6.6 倍の時間がかかりました（5.2.0、Apple M4 Pro での測定）。敵対的コーパスは、1 回の入力内で同じ断片が現れる回数を抑えています。この表では同じ入力を繰り返し使うため、以前の呼び出しの結果を再利用できる場合があります。',
   },
   'perf.caption': {
     en: 'Rust rivals, same corpora, encode(). Against tiktoken-rs the rows here are 31–76×; against fastokens, 1.6–11×. Texts of 32 KiB and more also run on several threads by default: 1.8× ahead of fastokens on a 200 KB book.',
