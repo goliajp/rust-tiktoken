@@ -35,6 +35,8 @@ entries below.
 
 ## [Unreleased]
 
+## [5.8.0] - 2026-12-08
+
 ### Added
 
 - `CoreBpe::prepare` builds the lookup tables that encoding otherwise builds
