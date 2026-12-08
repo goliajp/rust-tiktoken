@@ -33,6 +33,25 @@ upgrading. Affected:
 Each change is detailed, with its differential-test evidence, in the version
 entries below.
 
+## [Unreleased]
+
+## [5.8.0] - 2026-12-08
+
+### Added
+
+- `CoreBpe::prepare` builds the lookup tables that encoding otherwise builds
+  inside the first texts that need them. The tables cost the same either
+  way; the call only moves the cost to start-up. Measured on an Intel Core
+  i7-10700K, one thread: 19 ms for `cl100k_base` and 43 ms for `o200k_base`,
+  after loads of 18 ms and 38 ms. Without the call, a stream of 223 new
+  900-byte English texts averaged 95 µs per text on `cl100k_base` and
+  209 µs on `o200k_base`, nearly all of it in two of the first sixteen
+  texts; with it, 3.9 µs and 4.4 µs. Token ids are unchanged.
+
+### Changed
+
+- Builds with all vocabulary features disabled have no runtime dependencies.
+
 ## [5.7.4] - 2026-12-03
 
 ### Performance

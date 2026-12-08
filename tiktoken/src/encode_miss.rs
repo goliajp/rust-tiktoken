@@ -201,6 +201,27 @@ impl Engine<'_> {
 }
 
 impl CoreBpe {
+    /// Build the lookup tables that encoding otherwise builds the first
+    /// time a text needs them.
+    ///
+    /// Without this call the first texts pay for the tables: a few
+    /// milliseconds for a 100k-token vocabulary and tens of milliseconds
+    /// for a 200k-token one, once per encoding. A service that must answer
+    /// its first requests as fast as later ones calls this at start-up; a
+    /// program that encodes a few short texts is faster without it. The
+    /// token ids are the same either way.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// let enc = tiktoken::get_encoding("cl100k_base").unwrap();
+    /// enc.prepare();
+    /// assert_eq!(enc.encode("hello world"), vec![15339, 1917]);
+    /// ```
+    pub fn prepare(&self) {
+        self.vocab.prepare();
+    }
+
     /// Forget the merge results this instance shares between threads, so
     /// the next encode of any text starts as if none had been seen. For
     /// benchmarks of first-pass encoding; not part of the API.
@@ -269,6 +290,18 @@ mod tests {
             }
         }
         s
+    }
+
+    #[test]
+    fn prepare_builds_every_table_and_keeps_the_ids() {
+        let (plain, prepared) = (small_bpe(), small_bpe());
+        assert!(!prepared.vocab().is_prepared());
+        prepared.prepare();
+        assert!(prepared.vocab().is_prepared());
+        for t in [text(3), "caf\u{e9} \u{4e2d}\u{6587} abcabc".repeat(40)] {
+            assert_eq!(prepared.encode(&t), plain.encode(&t));
+            assert_eq!(prepared.count(&t), plain.count(&t));
+        }
     }
 
     #[test]

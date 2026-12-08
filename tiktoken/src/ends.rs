@@ -13,8 +13,9 @@ impl CoreBpe {
     /// `ends[i]` is the sum of the lengths of
     /// [`token_bytes`](Self::token_bytes) over `ids[..=i]`: token `i` covers
     /// `ends[i - 1]..ends[i]` of `text` (from `0` for the first), and the
-    /// last end is `text.len()`. The ends are found while encoding, which
-    /// costs less than summing the lengths afterwards.
+    /// last end is `text.len()` for nonempty input. The encoder computes the
+    /// offsets in the same pass, without looking up the byte length of each
+    /// token afterward.
     ///
     /// A token can end inside a multi-byte character: a character that no
     /// token holds whole is split over several byte tokens, and the ends

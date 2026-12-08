@@ -18,6 +18,7 @@ exclude = ["tiktoken-wasm"]
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/goliajp/rust-tiktoken"
+homepage = "https://tiktoken.golia.jp"
 authors = ["GOLIA K.K.", "DoraCawl <doracawl@golia.jp>"]
 
 [profile.release]

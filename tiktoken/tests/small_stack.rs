@@ -23,3 +23,24 @@ fn first_cache_miss_on_small_stack() {
     on_small_stack(move || enc.encode(TEXT).len());
     on_small_stack(move || enc.encode_with_ends(TEXT).0.len());
 }
+
+#[test]
+fn short_and_windowed_text_on_small_stacks() {
+    let enc = tiktoken::get_encoding("o200k_base").unwrap();
+    for text in [" xyrstr", &TEXT.repeat(64)] {
+        let expected = enc.encode(text);
+        let expected_len = expected.len();
+        let text = text.to_owned();
+        on_small_stack(move || {
+            assert_eq!(enc.count(&text), expected_len);
+            let (ids, ends) = enc.encode_with_ends(&text);
+            assert_eq!(ids, expected);
+            assert_eq!(ends.len(), expected_len);
+            assert_eq!(ends.last().copied(), Some(text.len()));
+            let mut actual = Vec::new();
+            enc.encode_into(&text, &mut actual);
+            assert_eq!(actual, ids);
+            actual.len()
+        });
+    }
+}
