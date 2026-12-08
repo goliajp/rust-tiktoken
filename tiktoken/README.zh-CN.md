@@ -207,6 +207,10 @@ let tokens = enc.encode("hello world");           // Vec<u32>
 let text = enc.decode_to_string(&tokens).unwrap(); // String
 let bytes = enc.decode(&tokens);                   // Vec<u8>
 
+// 可选，在启动时调用：现在就建好查找表，不留到编码头几段文本时再建
+// （每个编码只建一次，耗时几十毫秒）
+enc.prepare();
+
 // 多次调用共用一个缓冲区，每次调用不再分配内存
 let mut ids = Vec::new();
 enc.encode_into("hello world", &mut ids);         // 追加到 `ids` 末尾

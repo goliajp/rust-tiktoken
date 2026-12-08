@@ -207,6 +207,10 @@ let tokens = enc.encode("hello world");           // Vec<u32>
 let text = enc.decode_to_string(&tokens).unwrap(); // String
 let bytes = enc.decode(&tokens);                   // Vec<u8>
 
+// 任意、起動時に呼ぶ：検索用のテーブルを最初の数件のエンコード中ではなく、ここで構築する
+// （エンコーディングごとに 1 回、数十ミリ秒）
+enc.prepare();
+
 // 1 つのバッファを複数回の呼び出しで使い回し、呼び出しごとの確保をなくす
 let mut ids = Vec::new();
 enc.encode_into("hello world", &mut ids);         // `ids` の末尾に追加
