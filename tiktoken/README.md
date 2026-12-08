@@ -259,6 +259,10 @@ let tokens = enc.encode("hello world");           // Vec<u32>
 let text = enc.decode_to_string(&tokens).unwrap(); // String
 let bytes = enc.decode(&tokens);                   // Vec<u8>
 
+// optional, at start-up: build the lookup tables now instead of inside the
+// first texts (tens of milliseconds once per encoding)
+enc.prepare();
+
 // one buffer for many calls: no allocation per call
 let mut ids = Vec::new();
 enc.encode_into("hello world", &mut ids);         // appends to `ids`

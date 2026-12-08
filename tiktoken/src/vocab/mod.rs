@@ -352,6 +352,23 @@ impl Vocab {
         self.fast.accepts_derived()
     }
 
+    /// Build now every table that encoding otherwise builds on first need.
+    pub(crate) fn prepare(&self) {
+        self.atoms();
+        if cfg!(not(target_arch = "wasm32")) && self.merges_by_id() {
+            self.splits();
+        }
+        self.long_derived.get_or_init(LongDerived::new);
+    }
+
+    /// Whether [`prepare`](Self::prepare) has nothing left to build.
+    #[cfg(test)]
+    pub(crate) fn is_prepared(&self) -> bool {
+        self.atoms.get().is_some()
+            && (!self.merges_by_id() || self.splits.get().is_some())
+            && self.long_derived.get().is_some()
+    }
+
     /// Drop all derived entries. Caller guarantees no concurrent use.
     pub(crate) fn clear_derived(&self) {
         self.fast.clear_derived();
