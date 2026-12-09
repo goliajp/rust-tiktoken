@@ -5,6 +5,14 @@ All notable changes to this crate / npm package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.1] - 2026-12-10
+
+### Performance
+
+- Chinese and Japanese text met for the first time encodes faster on
+  `o200k_base`, and long streams of new documents no longer slow down once
+  the shared table of merge results is full, from `tiktoken` 5.9.1.
+
 ## [5.9.0] - 2026-12-09
 
 ### Added
