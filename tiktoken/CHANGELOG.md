@@ -35,6 +35,22 @@ entries below.
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-09
+
+### Performance
+
+- Loading a vocabulary takes half the time. The loader built a hash map
+  with one allocation per token and then turned it into the lookup table;
+  it now builds the table straight from the decompressed data. Measured on
+  an Intel Core i7-10700K, one thread: `cl100k_base` 18.3 ms to 9.5 ms,
+  `o200k_base` 38.3 ms to 19.1 ms.
+- Text met for the first time encodes faster where its pieces are short and
+  varied: the encoder asks for the table lines of the next piece while it
+  handles the current one. On the same machine, a stream of new documents
+  mixing Chinese, Japanese and Korean takes 5 to 6% less time per document
+  (`cl100k_base` 62.6 µs to 59.3 µs, `o200k_base` 62.9 µs to 59.3 µs);
+  English documents are unchanged. Token ids are unchanged.
+
 ## [5.8.0] - 2026-12-08
 
 ### Added
