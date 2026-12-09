@@ -7,7 +7,8 @@
 //!   through the thread-local cache instead.
 //! - longer, up to 255 bytes: the shared table of long merge results; on a
 //!   miss, a long-token lookup or a merge, published there for every thread.
-//!   Once that table refuses entries they go through the thread-local cache.
+//!   Once that table refuses a piece, the thread-local cache is asked first
+//!   and keeps what it lacked.
 //! - longer still: a plain merge.
 
 use crate::CoreBpe;
@@ -104,43 +105,39 @@ fn resolve<S: Sink, const PROBED: bool>(
         if !PROBED && let Some(e) = vocab.entry(lo, hi) {
             return sink.entry(vocab, e);
         }
-        if vocab.accepts_derived() {
-            // sized for the piece: zeroing a buffer for the longest piece
-            // costs a noticeable part of a short merge
-            let mut ids = [0u32; FAST_KEY_MAX];
-            let n = merge_checked(piece, vocab, &mut ids);
-            let ids = &ids[..n];
-            if vocab.insert_derived(lo, hi, ids) {
-                return sink.ids(ids);
-            }
-            // full now: keep it where the next occurrence will look
-            let fill = |buf: &mut [u32; piece_cache::KEY_MAX]| {
-                buf[..n].copy_from_slice(ids);
-                n
-            };
+        // buffers sized for the piece: zeroing one for the longest piece
+        // costs a noticeable part of a short merge
+        if !vocab.accepts_derived() {
+            let fill = |buf: &mut [u32; FAST_KEY_MAX]| merge_checked(piece, vocab, buf);
             return piece_cache::with_ids(cache_id, piece, fill, |ids| sink.ids(ids));
         }
-    } else {
-        if piece.len() <= LONG_KEY_MAX {
-            let lp = vocab.long_piece(piece);
-            if !PROBED && let Some(ids) = vocab.long_ids_of(&lp) {
-                return sink.long(ids);
-            }
-            return if piece.len() <= MID_LONG {
-                long_miss::<MID_LONG, S>(vocab, cache_id, &lp, piece, sink)
-            } else {
-                long_miss::<LONG_KEY_MAX, S>(vocab, cache_id, &lp, piece, sink)
-            };
+        let mut ids = [0u32; FAST_KEY_MAX];
+        let n = merge_checked(piece, vocab, &mut ids);
+        let ids = &ids[..n];
+        if vocab.insert_derived(lo, hi, ids) {
+            return sink.ids(ids);
         }
+        // full now: keep it where the next occurrence will look
+        let fill = |buf: &mut [u32; FAST_KEY_MAX]| {
+            buf[..n].copy_from_slice(ids);
+            n
+        };
+        return piece_cache::with_ids(cache_id, piece, fill, |ids| sink.ids(ids));
     }
-    if piece.len() <= piece_cache::KEY_MAX {
-        let fill = |buf: &mut [u32; piece_cache::KEY_MAX]| merge_checked(piece, vocab, buf);
-        piece_cache::with_ids(cache_id, piece, fill, |ids| sink.ids(ids))
-    } else {
-        let mut out = Vec::with_capacity(piece.len());
-        merge::bpe_encode(piece, vocab, &mut out);
-        sink.ids(&out)
+    if piece.len() <= LONG_KEY_MAX {
+        let lp = vocab.long_piece(piece);
+        if !PROBED && let Some(ids) = vocab.long_ids_of(&lp) {
+            return sink.long(ids);
+        }
+        return if piece.len() <= MID_LONG {
+            long_miss::<MID_LONG, S>(vocab, cache_id, &lp, piece, sink)
+        } else {
+            long_miss::<LONG_KEY_MAX, S>(vocab, cache_id, &lp, piece, sink)
+        };
     }
+    let mut out = Vec::with_capacity(piece.len());
+    merge::bpe_encode(piece, vocab, &mut out);
+    sink.ids(&out)
 }
 
 // most long pieces are a few words or a CJK clause
@@ -156,6 +153,11 @@ fn long_miss<const M: usize, S: Sink>(
     sink: S,
 ) -> S::Out {
     let mut buf = [0u32; M];
+    // asked before the merge: the thread's cache may spare it
+    let local = !vocab.accepts_long(lp);
+    if local && let Some(n) = piece_cache::long_ids(cache_id, piece, lp.hash(), &mut buf) {
+        return sink.ids(&buf[..n]);
+    }
     let n = match vocab.long_token(lp) {
         Some(id) => {
             buf[0] = id;
@@ -164,14 +166,11 @@ fn long_miss<const M: usize, S: Sink>(
         None => merge_checked(piece, vocab, &mut buf),
     };
     let ids = &buf[..n];
-    if vocab.insert_long(lp, ids) {
-        return sink.ids(ids);
+    // refused although it was accepted: another thread took the last room
+    if local || !vocab.insert_long(lp, ids) {
+        piece_cache::keep_long(cache_id, piece, lp.hash(), ids);
     }
-    let fill = |b: &mut [u32; piece_cache::KEY_MAX]| {
-        b[..n].copy_from_slice(ids);
-        n
-    };
-    piece_cache::with_ids(cache_id, piece, fill, |ids| sink.ids(ids))
+    sink.ids(ids)
 }
 
 pub(crate) fn encode(vocab: &Vocab, cache_id: u64, piece: &[u8], key: Key, out: &mut Vec<u32>) {

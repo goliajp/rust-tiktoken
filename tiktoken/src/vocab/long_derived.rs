@@ -121,6 +121,15 @@ impl LongDerived {
         self.get_hashed(piece, hash_long(piece))
     }
 
+    /// Whether a piece of hash `h` may still be published: its bucket and
+    /// the arena have room. Stays false once false, until a
+    /// [`clear`](Self::clear).
+    #[inline(always)]
+    pub(crate) fn accepts(&self, h: u64) -> bool {
+        self.bucket(h).0[BUCKET - 1].load(Ordering::Relaxed) == 0
+            && (self.arena_len.0.load(Ordering::Relaxed) as usize) < ARENA_WORDS
+    }
+
     /// [`get`](Self::get) with the piece's [`hash_long`] already computed.
     #[inline]
     pub(crate) fn get_hashed(&self, piece: &[u8], h: u64) -> Option<LongIds<'_>> {
@@ -178,10 +187,11 @@ impl LongDerived {
     fn publish(&self, piece: &[u8], ids: &[u32], h: u64) -> Option<usize> {
         debug_assert!(piece.len() > 15 && piece.len() <= LONG_KEY_MAX && ids.len() <= piece.len());
         debug_assert_eq!(h, hash_long(piece));
-        let bucket = self.bucket(h);
-        if bucket.0[BUCKET - 1].load(Ordering::Relaxed) != 0 {
+        // a full table is only read: no write to the shared length
+        if !self.accepts(h) {
             return None;
         }
+        let bucket = self.bucket(h);
         let key_words = piece.len().div_ceil(4);
         let need = 1 + key_words + ids.len();
         let off = self.arena_len.0.fetch_add(need as u32, Ordering::Relaxed) as usize;

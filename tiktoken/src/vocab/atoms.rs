@@ -22,6 +22,7 @@
 //! argument applies to one char at a time, so any set of atoms may start
 //! whole together.
 
+use super::links::Links;
 use super::walls::{Walls, cp_at};
 use std::collections::HashMap;
 
@@ -59,6 +60,7 @@ pub(crate) struct Atoms {
     slots: Box<[Slot]>,
     rules: Vec<Rule>,
     walls: Walls,
+    links: Links,
 }
 
 const FILTER_WORDS: usize = 1024;
@@ -126,6 +128,7 @@ impl Atoms {
         // by code point below 0x10000: some token has bytes before the char
         // (bit 0), after it (bit 1)
         let mut context = vec![0u8; 0x10000];
+        let mut links = Links::new();
         for (rank, t) in tokens {
             if single_char(t) {
                 singles.push((rank, t));
@@ -135,6 +138,10 @@ impl Atoms {
                 let l = char_len(t[p]);
                 if let Some(cp) = cp_at(t, p, l) {
                     context[cp as usize] |= u8::from(p > 0) | u8::from(p + l < t.len()) << 1;
+                    let next = t.get(p + l).map_or(0, |&b| char_len(b));
+                    if let Some(after) = cp_at(t, p + l, next) {
+                        links.add(cp, after);
+                    }
                 }
             }
             for l in 2..=4.min(t.len() - 1) {
@@ -221,7 +228,14 @@ impl Atoms {
             slots,
             rules,
             walls,
+            links,
         }
+    }
+
+    /// Which 2- and 3-byte chars some token holds side by side.
+    #[inline(always)]
+    pub(crate) fn links(&self) -> &Links {
+        &self.links
     }
 
     /// What the merge may assume about each 2- and 3-byte char.

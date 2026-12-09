@@ -14,6 +14,8 @@
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::vocab::{FAST_KEY_MAX, hash_long};
+
 /// Longest piece the cache keys.
 pub(crate) const KEY_MAX: usize = 255;
 const SLOTS: usize = 8192;
@@ -57,27 +59,31 @@ fn fold(a: u64, b: u64) -> u64 {
     (p as u64) ^ ((p >> 64) as u64)
 }
 
-/// Hash of `(owner, piece)`, never 0. Pieces of 16 bytes or more are read
-/// 16 bytes at a time, the last block overlapping.
+const K0: u64 = 0x9E37_79B9_7F4A_7C15;
+const K1: u64 = 0xD6E8_FEB8_6659_FD93;
+
+/// Hash of `(owner, piece)` for a piece of up to 15 bytes, never 0.
 #[inline]
-fn hash(owner: u64, piece: &[u8]) -> u64 {
-    const K0: u64 = 0x9E37_79B9_7F4A_7C15;
-    const K1: u64 = 0xD6E8_FEB8_6659_FD93;
+fn hash_short(owner: u64, piece: &[u8]) -> u64 {
     let n = piece.len();
-    let mut h = fold(owner ^ K0, (n as u64) ^ K1);
-    if n >= 16 {
-        let mut at = 0;
-        while at + 16 < n {
-            h = fold(h ^ read_u64(piece, at), read_u64(piece, at + 8) ^ K1);
-            at += 16;
-        }
-        h = fold(h ^ read_u64(piece, n - 16), read_u64(piece, n - 8) ^ K1);
-    } else {
-        let mut w = [0u8; 16];
-        w[..n].copy_from_slice(piece);
-        h = fold(h ^ read_u64(&w, 0), read_u64(&w, 8) ^ K1);
-    }
-    h.wrapping_mul(K0) | 1
+    debug_assert!(n <= FAST_KEY_MAX);
+    let mut w = [0u8; 16];
+    w[..n].copy_from_slice(piece);
+    let h = fold(owner ^ K0, (n as u64) ^ K1);
+    fold(h ^ read_u64(&w, 0), read_u64(&w, 8) ^ K1).wrapping_mul(K0) | 1
+}
+
+/// Hash of `(owner, piece)` for a longer piece, from its [`hash_long`],
+/// which the shared tables' lookups have computed already; never 0.
+#[inline(always)]
+fn hash_from_long(owner: u64, long: u64) -> u64 {
+    fold(long ^ K0, owner ^ K1) | 1
+}
+
+/// The slot of hash `h`: by its high bits, the low one being always set.
+#[inline(always)]
+fn slot_of(h: u64) -> usize {
+    (h >> 40) as usize & (SLOTS - 1)
 }
 
 #[inline(always)]
@@ -89,7 +95,7 @@ fn as_bytes(words: &[u32]) -> &[u8] {
 impl Cache {
     #[inline]
     fn find(&self, owner: u64, piece: &[u8], h: u64) -> Option<&[u32]> {
-        let slot = self.slots.get(h as usize & (SLOTS - 1))?;
+        let slot = self.slots.get(slot_of(h))?;
         if slot.hash != h {
             return None;
         }
@@ -121,17 +127,19 @@ impl Cache {
             self.slots.fill(Slot::default());
         }
         let off = self.arena.len();
-        self.arena
-            .push(piece.len() as u32 | (ids.len() as u32) << 16);
-        self.arena.push(owner as u32);
-        self.arena.push((owner >> 32) as u32);
-        for chunk in piece.chunks(4) {
-            let mut w = [0u8; 4];
-            w[..chunk.len()].copy_from_slice(chunk);
-            self.arena.push(u32::from_ne_bytes(w));
+        self.arena.resize(off + need, 0);
+        let rec = &mut self.arena[off..];
+        rec[0] = piece.len() as u32 | (ids.len() as u32) << 16;
+        rec[1] = owner as u32;
+        rec[2] = (owner >> 32) as u32;
+        let (key, kept) = rec[HEADER_WORDS..].split_at_mut(key_words);
+        // SAFETY: any byte is valid in a u32, and the key's words hold at
+        // least `piece.len()` bytes
+        unsafe {
+            std::ptr::copy_nonoverlapping(piece.as_ptr(), key.as_mut_ptr().cast(), piece.len());
         }
-        self.arena.extend_from_slice(ids);
-        self.slots[h as usize & (SLOTS - 1)] = Slot {
+        kept.copy_from_slice(ids);
+        self.slots[slot_of(h)] = Slot {
             hash: h,
             off: off as u32,
         };
@@ -142,27 +150,54 @@ impl Cache {
 /// returns the id count, and the result is stored. Calls `emit` with the ids
 /// either way and returns what it returns.
 ///
-/// Caller guarantees `piece.len() <= KEY_MAX`; a piece merges into at most
-/// one id per byte.
+/// Caller guarantees `piece.len() <= KEY_MAX` and a buffer of at least an
+/// id per byte of the piece: a piece merges into no more.
 #[inline]
-pub(crate) fn with_ids<R>(
+pub(crate) fn with_ids<const M: usize, R>(
     owner: u64,
     piece: &[u8],
-    compute: impl FnOnce(&mut [u32; KEY_MAX]) -> usize,
+    compute: impl FnOnce(&mut [u32; M]) -> usize,
     emit: impl FnOnce(&[u32]) -> R,
 ) -> R {
-    debug_assert!(!piece.is_empty() && piece.len() <= KEY_MAX);
-    let h = hash(owner, piece);
+    let h = if piece.len() <= FAST_KEY_MAX {
+        hash_short(owner, piece)
+    } else {
+        hash_from_long(owner, hash_long(piece))
+    };
+    debug_assert!(!piece.is_empty() && piece.len() <= KEY_MAX.min(M));
     CACHE.with(|c| {
         let mut cache = c.borrow_mut();
         if let Some(ids) = cache.find(owner, piece, h) {
             return emit(ids);
         }
-        let mut buf = [0u32; KEY_MAX];
+        let mut buf = [0u32; M];
         let n = compute(&mut buf);
         cache.store(owner, piece, h, &buf[..n]);
         emit(&buf[..n])
     })
+}
+
+/// The cached ids of a piece of more than 15 bytes whose [`hash_long`] is
+/// `long`, copied to `ids`, which has room for an id per byte of the piece;
+/// returns their count.
+#[inline]
+pub(crate) fn long_ids(owner: u64, piece: &[u8], long: u64, ids: &mut [u32]) -> Option<usize> {
+    debug_assert_eq!(long, hash_long(piece));
+    CACHE.with(|c| {
+        let cache = c.borrow();
+        let got = cache.find(owner, piece, hash_from_long(owner, long))?;
+        ids[..got.len()].copy_from_slice(got);
+        Some(got.len())
+    })
+}
+
+/// Cache `ids` for a piece of 16 to [`KEY_MAX`] bytes whose [`hash_long`]
+/// is `long`.
+#[inline]
+pub(crate) fn keep_long(owner: u64, piece: &[u8], long: u64, ids: &[u32]) {
+    debug_assert!(long == hash_long(piece) && piece.len() <= KEY_MAX);
+    let h = hash_from_long(owner, long);
+    CACHE.with(|c| c.borrow_mut().store(owner, piece, h, ids));
 }
 
 #[cfg(test)]
@@ -173,7 +208,7 @@ mod tests {
         with_ids(
             owner,
             piece,
-            |buf| {
+            |buf: &mut [u32; KEY_MAX]| {
                 *calls += 1;
                 buf[..ids.len()].copy_from_slice(ids);
                 ids.len()
@@ -207,6 +242,37 @@ mod tests {
         assert_eq!(count(a, &k1[..17], &[2], &mut calls), [2]);
         assert_eq!(count(a, &k1[..16], &[3], &mut calls), [3]);
         assert_eq!(calls, 4);
+    }
+
+    #[test]
+    fn a_long_piece_is_found_by_its_long_hash_too() {
+        let a = new_cache_id();
+        let mut calls = 0;
+        let piece = "\u{4e2d}\u{6587}".repeat(9);
+        let piece = piece.as_bytes();
+        assert_eq!(count(a, piece, &[4, 5, 6], &mut calls), [4, 5, 6]);
+        let mut got = [0u32; 64];
+        assert_eq!(long_ids(a, piece, hash_long(piece), &mut got), Some(3));
+        assert_eq!(got[..3], [4, 5, 6]);
+        let other = "\u{6587}\u{4e2d}".repeat(9);
+        let other = other.as_bytes();
+        assert_eq!(long_ids(a, other, hash_long(other), &mut got), None);
+        keep_long(a, other, hash_long(other), &[9]);
+        assert_eq!(count(a, other, &[0], &mut calls), [9]);
+        assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn distinct_pieces_spread_over_all_slots() {
+        let a = new_cache_id();
+        let mut used = vec![false; SLOTS];
+        for i in 0..20 * SLOTS {
+            let (short, long) = (format!("{i}"), format!("{i:0>24}"));
+            used[slot_of(hash_short(a, short.as_bytes()))] = true;
+            used[slot_of(hash_from_long(a, hash_long(long.as_bytes())))] = true;
+        }
+        let n = used.iter().filter(|&&u| u).count();
+        assert!(n > SLOTS * 99 / 100, "{n} of {SLOTS}");
     }
 
     #[test]
