@@ -35,6 +35,26 @@ entries below.
 
 ## [Unreleased]
 
+## [5.9.1] - 2026-12-10
+
+### Performance
+
+- Chinese and Japanese text met for the first time encodes faster on
+  `o200k_base`. The merge of a run of characters now
+  ends between two characters that no token holds side by side, so it no
+  longer looks up pairs that cannot exist. Measured on an Intel Core
+  i7-10700K, one thread, as a stream of new 1200-character documents: a
+  Japanese novel 47.9 µs to 39.7 µs per document, a Chinese novel 44.3 µs
+  to 41.9 µs. `cl100k_base` is within 2% either way on the same texts, and
+  documents of uniformly random CJK characters take up to 3% longer.
+- A long stream of new documents no longer slows down once the shared
+  table of merge results is full. A piece that table has no room for is
+  looked up in the thread's own cache before it is merged rather than
+  after, and that cache now uses all of its slots instead of half. On the
+  same machine, 4000 new documents of random CJK characters take 59.2 µs
+  to 55.5 µs each on `cl100k_base` and 58.7 µs to 54.7 µs on `o200k_base`.
+  Token ids are unchanged.
+
 ## [5.9.0] - 2026-12-09
 
 ### Performance
