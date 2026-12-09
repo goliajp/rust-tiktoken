@@ -68,16 +68,27 @@ fn run<S: PieceSink, const CASE: bool>(
         until,
     } = at;
     let b = text.as_bytes();
-    while pos < until {
-        let end = match word_end::<CASE>(b, map, bits, pos) {
-            Some(e) => e,
-            None => pre.next_match(text, pos).map_or(b.len(), |(_, e)| e),
-        };
+    let end_of = |pos: usize| match word_end::<CASE>(b, map, bits, pos) {
+        Some(e) => e,
+        None => pre.next_match(text, pos).map_or(b.len(), |(_, e)| e),
+    };
+    if pos >= until {
+        return pos;
+    }
+    // one piece ahead of the sink: a piece's end depends on the text alone,
+    // so the next piece is known, and its table line asked for, while this
+    // one is looked up and merged
+    let mut end = end_of(pos);
+    while end < until {
+        let next = end_of(end);
+        sink.dense_ahead(buf, end, next);
         sink.window();
         sink.dense_piece(buf, pos, end);
-        pos = end;
+        (pos, end) = (end, next);
     }
-    pos
+    sink.window();
+    sink.dense_piece(buf, pos, end);
+    end
 }
 
 /// Chars whose runs the word rules take whole: letters (cl100k family), or

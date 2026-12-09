@@ -437,6 +437,11 @@ impl<const V3: bool> PieceSink for EndsSink<'_, '_, V3> {
     }
 
     #[inline(always)]
+    fn dense_ahead(&self, buf: &[u8], start: usize, end: usize) {
+        crate::encode_loop::ahead(self.engine.vocab, buf, start, end);
+    }
+
+    #[inline(always)]
     fn dense_piece(&mut self, buf: &[u8], start: usize, end: usize) {
         match probe_entry(self.engine.vocab, buf, start, end) {
             Ok(e) => {

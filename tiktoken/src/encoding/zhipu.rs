@@ -54,9 +54,8 @@ fn glm_special_tokens(base: u32) -> FxHashMap<Vec<u8>, u32> {
 /// Vocabulary size: 151,329 regular tokens + 36 special tokens.
 #[cfg(feature = "vocab-glm4")]
 pub fn glm4() -> CoreBpe {
-    let encoder = parse_tkv(GLM4_CHAIN);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        GLM4_CHAIN,
         glm_special_tokens(151_329),
         GLM_PATTERN,
         FastPath::Cl100k,
@@ -69,9 +68,8 @@ pub fn glm4() -> CoreBpe {
 /// (independently trained merges — not an extension of glm4's).
 #[cfg(feature = "vocab-glm5")]
 pub fn glm5() -> CoreBpe {
-    let encoder = parse_tkv(GLM5_CHAIN);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        GLM5_CHAIN,
         glm_special_tokens(154_820),
         GLM_PATTERN,
         FastPath::Cl100k,

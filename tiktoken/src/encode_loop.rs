@@ -325,6 +325,14 @@ pub(crate) fn probe_entry(
     vocab.entry(lo, hi).ok_or((lo, hi))
 }
 
+/// Ask for the table line that [`probe_entry`] of the same piece, or the
+/// long lookup after it, will read: called one piece ahead, the line is
+/// there by the time the piece is looked up.
+#[inline(always)]
+pub(crate) fn ahead(vocab: &Vocab, buf: &[u8], start: usize, end: usize) {
+    vocab.prefetch(piece_key(buf, start, end), &buf[start..end]);
+}
+
 #[cfg(test)]
 mod tests {
     use crate::merge;

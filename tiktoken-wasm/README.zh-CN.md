@@ -173,6 +173,7 @@ module.exports = {
 | `count(text)` | `number` | 统计 token 数量（比 `encode().length` 快）|
 | `countWithSpecialTokens(text)` | `number` | 统计 token 数量，计数时识别特殊 token |
 | `name` | `string` | 编码名（getter）|
+| `prepare()` | `void` | 现在就建好按需构建的查找表，之后首次遇到新文本的调用不必再等（可选）|
 | `vocabSize` | `number` | 词表中的普通 token 数量 |
 | `numSpecialTokens` | `number` | 特殊 token 数 |
 | `free()` | `void` | 释放 WASM 内存 |

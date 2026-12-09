@@ -174,6 +174,7 @@ Map a model name to its encoding name without loading the encoding.
 | `count(text)` | `number` | Count tokens (faster than `encode().length`) |
 | `countWithSpecialTokens(text)` | `number` | Count tokens with special token recognition |
 | `name` | `string` | Encoding name (getter) |
+| `prepare()` | `void` | Build the lazy lookup tables now, so the first calls on new text do not pay for them (optional) |
 | `vocabSize` | `number` | Number of regular tokens in vocabulary |
 | `numSpecialTokens` | `number` | Number of special tokens |
 | `free()` | `void` | Release WASM memory |

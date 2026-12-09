@@ -15,8 +15,10 @@ use crate::bpe::CoreBpe;
 use crate::pretokenize::{FastPath, WhitespaceRules};
 #[cfg(any(feature = "vocab-decoder", test))]
 mod data;
+#[cfg(test)]
+pub(crate) use data::parse_tkv;
 #[cfg(any(feature = "vocab-decoder", test))]
-pub(crate) use data::{parse_tkv, shared_vocab};
+pub(crate) use data::{shared_vocab, vocab};
 
 // Embedded vocabulary frames, decompressed on first use via the OnceLocks in
 // lib.rs. The data lives in the tiktoken-vocab-* crates, one per vendor, built

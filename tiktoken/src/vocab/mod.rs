@@ -116,12 +116,12 @@ pub struct Vocab {
 
 impl Vocab {
     /// Build a vocabulary from (token_bytes, rank) pairs.
-    pub(crate) fn from_entries(mut entries: Vec<(Vec<u8>, u32)>) -> Self {
+    pub(crate) fn from_entries<T: AsRef<[u8]>>(mut entries: Vec<(T, u32)>) -> Self {
         // ascending rank: frequent tokens claim their home slot first
         entries.sort_unstable_by_key(|&(_, rank)| rank);
         let max_rank = entries.last().map_or(0, |&(_, r)| r);
 
-        let total_bytes: usize = entries.iter().map(|(k, _)| k.len()).sum();
+        let total_bytes: usize = entries.iter().map(|(k, _)| k.as_ref().len()).sum();
         let mut arena = Vec::with_capacity(total_bytes);
         // u32::MAX offset = sentinel for "rank not present in vocabulary"
         let mut decoder = vec![(u32::MAX, 0u16); max_rank as usize + 1];
@@ -131,6 +131,7 @@ impl Vocab {
         let mut long_items = Vec::new();
 
         for (token, rank) in &entries {
+            let token = token.as_ref();
             debug_assert!(
                 arena.len() <= u32::MAX as usize,
                 "arena offset overflow: {} bytes exceeds u32 range",
@@ -278,6 +279,26 @@ impl Vocab {
     #[inline]
     pub(crate) fn insert_derived(&self, lo: u64, hi: u64, ids: &[u32]) -> bool {
         self.fast.insert_derived(lo, hi, ids)
+    }
+
+    /// Ask for the table lines that the lookup of a piece will read first:
+    /// its home line by key, or the places of a long piece.
+    #[inline(always)]
+    pub(crate) fn prefetch(&self, key: Option<(u64, u64)>, piece: &[u8]) {
+        match key {
+            Some((lo, hi)) => self.fast.prefetch(lo, hi),
+            None => {
+                if piece.len() <= LONG_KEY_MAX {
+                    // a first-met piece reads both: its shared result is
+                    // not there, and it may be a long token
+                    let h = key::hash_long(piece);
+                    self.long.prefetch(h);
+                    if let Some(derived) = self.long_derived.get() {
+                        derived.prefetch(h);
+                    }
+                }
+            }
+        }
     }
 
     /// The shared merge result of a piece longer than [`FAST_KEY_MAX`].

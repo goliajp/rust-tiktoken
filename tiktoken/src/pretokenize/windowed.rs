@@ -27,6 +27,12 @@ pub(crate) trait PieceSink {
         self.piece(buf, start, end);
     }
 
+    /// The dense piece `buf[start..end]` comes after the next one: a sink
+    /// may ask for the memory its lookup will read. `start + KEY_READ` bytes
+    /// of `buf` are readable.
+    #[inline(always)]
+    fn dense_ahead(&self, _buf: &[u8], _start: usize, _end: usize) {}
+
     /// The pieces `buf[start + offs[i]..start + offs[i + 1]]` in order, with
     /// [`KEY_READ`] readable bytes from each start.
     #[inline(always)]

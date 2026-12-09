@@ -63,7 +63,7 @@ fn test_all_single_bytes() {
 
 #[test]
 fn test_empty_vocab() {
-    let vocab = Vocab::from_entries(vec![]);
+    let vocab = Vocab::from_entries(Vec::<(Vec<u8>, u32)>::new());
     assert_eq!(vocab.get(b"anything"), None);
     assert!(!vocab.contains_key(b"x"));
     assert_eq!(vocab.get_pair(b'a', b'b'), None);
@@ -164,7 +164,7 @@ fn test_len() {
 
 #[test]
 fn test_len_empty() {
-    let vocab = Vocab::from_entries(vec![]);
+    let vocab = Vocab::from_entries(Vec::<(Vec<u8>, u32)>::new());
     assert_eq!(vocab.len(), 0);
 }
 

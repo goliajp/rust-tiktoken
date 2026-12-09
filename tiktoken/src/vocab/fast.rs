@@ -341,6 +341,12 @@ impl FastTable {
         line_of(hash(lo, hi), self.shift, self.lines.len())
     }
 
+    /// Ask for the home line of a key ahead of its lookup.
+    #[inline(always)]
+    pub(crate) fn prefetch(&self, lo: u64, hi: u64) {
+        crate::cpu::prefetch(self.lines.as_ptr().wrapping_add(self.home_index(lo, hi)));
+    }
+
     #[inline(always)]
     pub(crate) fn home_probe(&self) -> HomeProbe<'_> {
         HomeProbe {

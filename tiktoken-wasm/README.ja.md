@@ -173,6 +173,7 @@ module.exports = {
 | `count(text)` | `number` | token 数を数える（`encode().length` より高速）|
 | `countWithSpecialTokens(text)` | `number` | 特殊 tokenを認識して token 数を数える |
 | `name` | `string` | エンコーディング名（getter）|
+| `prepare()` | `void` | 遅延構築の検索テーブルを今すぐ構築し、新しいテキストに対する最初の呼び出しが待たないようにする（任意）|
 | `vocabSize` | `number` | 語彙に含まれる通常の token の数 |
 | `numSpecialTokens` | `number` | 特殊 token の数 |
 | `free()` | `void` | wasm メモリを解放 |
