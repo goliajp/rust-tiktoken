@@ -110,7 +110,7 @@ impl Misses {
                 piece_cache::with_ids(
                     engine.cache_id,
                     pieces[i],
-                    |buf| {
+                    |buf: &mut [u32; 16]| {
                         buf[..got.len()].copy_from_slice(got);
                         got.len()
                     },

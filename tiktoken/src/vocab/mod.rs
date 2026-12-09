@@ -24,7 +24,7 @@ pub(crate) use atoms::{Atoms, char_len};
 pub(crate) use fast::{Entry, Home, HomeProbe, copy_ids, each_in_blocks};
 use fast::{FastTable, TokenProbe};
 use filter::{FilterProbe, KeyFilter};
-pub(crate) use key::{FAST_KEY_MAX, KEY_READ, key_in, key_of, key_padded};
+pub(crate) use key::{FAST_KEY_MAX, KEY_READ, hash_long, key_in, key_of, key_padded};
 use long::LongTable;
 use long_derived::LongDerived;
 pub(crate) use long_derived::{LONG_KEY_MAX, LongIds};
@@ -89,6 +89,14 @@ impl RankProbe<'_> {
 pub(crate) struct LongPiece<'p> {
     piece: &'p [u8],
     hash: u64,
+}
+
+impl LongPiece<'_> {
+    /// The piece's [`hash_long`].
+    #[inline(always)]
+    pub(crate) fn hash(&self) -> u64 {
+        self.hash
+    }
 }
 
 pub struct Vocab {
@@ -327,6 +335,13 @@ impl Vocab {
     #[inline]
     pub(crate) fn long_token(&self, p: &LongPiece<'_>) -> Option<u32> {
         self.long.get_hashed(&self.arena, p.piece, p.hash)
+    }
+
+    /// Whether the shared table of long results still takes a hashed
+    /// piece; once it does not, the piece's ids are in the thread's cache.
+    #[inline]
+    pub(crate) fn accepts_long(&self, p: &LongPiece<'_>) -> bool {
+        self.long_derived.get().is_none_or(|t| t.accepts(p.hash))
     }
 
     /// Share the ids of a hashed piece with every thread; false when the

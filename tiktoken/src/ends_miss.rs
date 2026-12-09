@@ -83,6 +83,9 @@ impl Engine<'_> {
         let vocab = self.vocab;
         if key == NO_KEY {
             let lp = vocab.long_piece(piece);
+            if !vocab.accepts_long(&lp) {
+                return None;
+            }
             // SAFETY (both): passed on from the caller
             return Some(if piece.len() <= MID_LONG {
                 unsafe { self.long_ends::<MID_LONG>(&lp, piece, ip, ep, at) }
@@ -144,7 +147,7 @@ impl Engine<'_> {
     /// occurrence looks once the shared tables refuse it.
     #[cold]
     fn keep_local(&self, piece: &[u8], got: &[u32]) {
-        let fill = |b: &mut [u32; piece_cache::KEY_MAX]| {
+        let fill = |b: &mut [u32; LONG_KEY_MAX]| {
             b[..got.len()].copy_from_slice(got);
             got.len()
         };
