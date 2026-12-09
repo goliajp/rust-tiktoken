@@ -106,6 +106,13 @@ impl Encoding {
     pub fn name(&self) -> String {
         self.name.to_string()
     }
+
+    /// Build now the lookup tables that encoding otherwise builds the first
+    /// time it meets text that needs them, so that no later call pays for
+    /// them. Optional; calling it again does nothing.
+    pub fn prepare(&self) {
+        self.bpe.prepare();
+    }
 }
 
 /// The same calls for Rust callers, on `&str`.
@@ -346,6 +353,17 @@ mod tests {
             let decoded = enc.decode(&tokens);
             assert_eq!(decoded, text, "roundtrip failed for {name}");
         }
+    }
+
+    #[test]
+    fn prepare_keeps_the_ids() {
+        let text = "prepare 之后编码结果不变 — こんにちは";
+        let enc = get_encoding("o200k_base").unwrap();
+        let before = enc.encode(text);
+        enc.prepare();
+        enc.prepare();
+        assert_eq!(enc.encode(text), before);
+        assert_eq!(enc.count(text), before.len());
     }
 
     #[test]
