@@ -50,6 +50,7 @@ pub struct CoreBpe {
 }
 
 impl CoreBpe {
+    #[cfg(test)]
     pub(crate) fn new(
         encoder: FxHashMap<Vec<u8>, u32>,
         special_encoder: FxHashMap<Vec<u8>, u32>,
@@ -59,6 +60,19 @@ impl CoreBpe {
     ) -> Self {
         let entries: Vec<(Vec<u8>, u32)> = encoder.into_iter().collect();
         let vocab = Arc::new(Vocab::from_entries(entries));
+        Self::with_vocab(vocab, special_encoder, pattern, fast, ws)
+    }
+
+    /// [`new`](Self::new) with the vocabulary of a chain of embedded frames.
+    #[cfg(any(feature = "vocab-decoder", test))]
+    pub(crate) fn from_chain(
+        chain: &[&[u8]],
+        special_encoder: FxHashMap<Vec<u8>, u32>,
+        pattern: &str,
+        fast: FastPath,
+        ws: WhitespaceRules,
+    ) -> Self {
+        let vocab = Arc::new(crate::encoding::vocab(chain));
         Self::with_vocab(vocab, special_encoder, pattern, fast, ws)
     }
 

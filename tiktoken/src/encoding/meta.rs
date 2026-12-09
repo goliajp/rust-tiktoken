@@ -6,7 +6,6 @@ use super::*;
 /// Vocabulary size: 128,000 regular tokens + 256 special tokens.
 #[cfg(feature = "vocab-llama3")]
 pub fn llama3() -> CoreBpe {
-    let encoder = parse_tkv(LLAMA3_CHAIN);
     let special = special_tokens(&[
         ("<|begin_of_text|>", 128000),
         ("<|end_of_text|>", 128001),
@@ -17,8 +16,8 @@ pub fn llama3() -> CoreBpe {
         ("<|eot_id|>", 128009),
         ("<|python_tag|>", 128010),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        LLAMA3_CHAIN,
         special,
         LLAMA3_PATTERN,
         FastPath::Cl100k,
@@ -34,7 +33,6 @@ pub fn llama3() -> CoreBpe {
 /// the remainder are reserved placeholders.
 #[cfg(feature = "vocab-llama4")]
 pub fn llama4() -> CoreBpe {
-    let encoder = parse_tkv(LLAMA4_CHAIN);
     let special = special_tokens(&[
         ("<|begin_of_text|>", 200000),
         ("<|end_of_text|>", 200001),
@@ -57,8 +55,8 @@ pub fn llama4() -> CoreBpe {
         ("<|patch|>", 200092),
         ("<|finetune_right_pad_id|>", 201134),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        LLAMA4_CHAIN,
         special,
         LLAMA4_PATTERN,
         FastPath::MiniMax,

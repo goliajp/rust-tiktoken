@@ -7,7 +7,6 @@ use super::*;
 /// (byte-identical tokenizer across the whole M2 family).
 #[cfg(feature = "vocab-minimax_m2")]
 pub fn minimax_m2() -> CoreBpe {
-    let encoder = parse_tkv(MINIMAX_M2_CHAIN);
     let special = special_tokens(&[
         ("]!p~[", 200000),
         ("<fim_prefix>", 200001),
@@ -64,8 +63,8 @@ pub fn minimax_m2() -> CoreBpe {
         ("<minimax:tool_call>", 200052),
         ("</minimax:tool_call>", 200053),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        MINIMAX_M2_CHAIN,
         special,
         MINIMAX_M2_PATTERN,
         FastPath::MiniMax,
