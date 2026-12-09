@@ -52,6 +52,12 @@ impl LongTable {
         Self { slots, mask }
     }
 
+    /// Ask for the slot of `hash` ahead of its lookup.
+    #[inline(always)]
+    pub(crate) fn prefetch(&self, hash: u64) {
+        crate::cpu::prefetch(self.slots.as_ptr().wrapping_add(hash as usize & self.mask));
+    }
+
     pub(crate) fn get(&self, arena: &[u8], token: &[u8]) -> Option<u32> {
         self.get_hashed(arena, token, hash_long(token))
     }

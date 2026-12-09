@@ -109,6 +109,12 @@ impl LongDerived {
         &self.buckets[(h >> (64 - BUCKETS.trailing_zeros())) as usize]
     }
 
+    /// Ask for the bucket of hash `h` ahead of its lookup.
+    #[inline(always)]
+    pub(crate) fn prefetch(&self, h: u64) {
+        crate::cpu::prefetch(self.bucket(h));
+    }
+
     /// The ids stored for `piece` (more than 15 bytes), if any.
     #[inline]
     pub(crate) fn get(&self, piece: &[u8]) -> Option<LongIds<'_>> {
