@@ -5,6 +5,18 @@ All notable changes to this crate / npm package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.0] - 2026-12-09
+
+### Added
+
+- `Encoding.prepare()` builds the lookup tables that encoding otherwise
+  builds inside the first texts that need them, so that cost can be paid at
+  start-up.
+
+### Performance
+
+- Loading a vocabulary takes about half the time, from `tiktoken` 5.9.0.
+
 ## [5.8.0] - 2026-12-08
 
 Version lockstep with `tiktoken`, which adds `CoreBpe::prepare` and drops all
