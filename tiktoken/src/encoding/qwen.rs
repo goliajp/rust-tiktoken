@@ -8,7 +8,6 @@ use super::*;
 /// 151643..=151664, covering the chat, vision, tool-call and FIM markers).
 #[cfg(feature = "vocab-qwen2")]
 pub fn qwen2() -> CoreBpe {
-    let encoder = parse_tkv(QWEN2_CHAIN);
     let special = special_tokens(&[
         ("<|endoftext|>", 151643),
         ("<|im_start|>", 151644),
@@ -33,8 +32,8 @@ pub fn qwen2() -> CoreBpe {
         ("<|repo_name|>", 151663),
         ("<|file_sep|>", 151664),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        QWEN2_CHAIN,
         special,
         QWEN2_PATTERN,
         FastPath::Qwen2,
@@ -52,7 +51,6 @@ pub fn qwen2() -> CoreBpe {
 /// normalizes to NFC before splitting, and this crate does not normalize.
 #[cfg(feature = "vocab-qwen3_5")]
 pub fn qwen3_5() -> CoreBpe {
-    let encoder = parse_tkv(QWEN3_5_CHAIN);
     let special = special_tokens(&[
         ("<|endoftext|>", 248044),
         ("<|im_start|>", 248045),
@@ -88,8 +86,8 @@ pub fn qwen3_5() -> CoreBpe {
         ("<tts_text_bos_single>", 248075),
         ("<|audio_pad|>", 248076),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        QWEN3_5_CHAIN,
         special,
         QWEN3_5_PATTERN,
         FastPath::Qwen35,

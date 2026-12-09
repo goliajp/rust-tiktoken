@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex, Weak};
 
+#[cfg(test)]
 use crate::hash::FxHashMap;
 use crate::vocab::Vocab;
 
@@ -28,16 +29,42 @@ use crate::vocab::Vocab;
 ///
 /// The data is embedded at compile time, so malformed input is a build defect,
 /// not a runtime condition: this panics rather than returning an error.
+#[cfg(test)]
 pub(crate) fn parse_tkv(chain: &[&[u8]]) -> FxHashMap<Vec<u8>, u32> {
-    let mut ranks = FxHashMap::default();
-    for frame in chain {
-        let mut decoder =
-            ruzstd::decoding::StreamingDecoder::new(*frame).expect("zstd decompression failed");
-        let mut data = Vec::new();
-        std::io::Read::read_to_end(&mut decoder, &mut data).expect("zstd decompression failed");
-        insert_frame(&data, &mut ranks);
-    }
+    let frames = decompress(chain);
+    let entries = entries(&frames);
+    let ranks: FxHashMap<Vec<u8>, u32> = entries.iter().map(|&(t, r)| (t.to_vec(), r)).collect();
+    assert_eq!(ranks.len(), entries.len(), "a token occurs twice");
     ranks
+}
+
+/// The vocabulary of a chain of frames (see [`parse_tkv`] for the layout).
+/// Tokens go from the decompressed frames straight into the tables.
+pub(crate) fn vocab(chain: &[&[u8]]) -> Vocab {
+    let frames = decompress(chain);
+    Vocab::from_entries(entries(&frames))
+}
+
+fn decompress(chain: &[&[u8]]) -> Vec<Vec<u8>> {
+    chain
+        .iter()
+        .map(|frame| {
+            let mut decoder =
+                ruzstd::decoding::StreamingDecoder::new(*frame).expect("zstd decompression failed");
+            let mut data = Vec::new();
+            std::io::Read::read_to_end(&mut decoder, &mut data).expect("zstd decompression failed");
+            data
+        })
+        .collect()
+}
+
+/// Every token of the decompressed frames with its rank.
+fn entries(frames: &[Vec<u8>]) -> Vec<(&[u8], u32)> {
+    let mut out = Vec::new();
+    for data in frames {
+        frame_entries(data, &mut out);
+    }
+    out
 }
 
 /// The vocabulary of `chain`, built once for all encodings that name the
@@ -56,8 +83,7 @@ pub(crate) fn shared_vocab(key: &'static str, chain: &[&[u8]]) -> Arc<Vocab> {
         return v;
     }
     // built outside the lock, so that other vocabularies load meanwhile
-    let entries: Vec<(Vec<u8>, u32)> = parse_tkv(chain).into_iter().collect();
-    let vocab = Arc::new(Vocab::from_entries(entries));
+    let vocab = Arc::new(vocab(chain));
     let mut built = BUILT.lock().unwrap();
     if let Some(v) = find(&built) {
         return v;
@@ -67,8 +93,8 @@ pub(crate) fn shared_vocab(key: &'static str, chain: &[&[u8]]) -> Arc<Vocab> {
     vocab
 }
 
-/// Decode one decompressed TKV1 frame into `ranks`.
-fn insert_frame(data: &[u8], ranks: &mut FxHashMap<Vec<u8>, u32>) {
+/// The tokens of one decompressed TKV1 frame, appended to `out`.
+fn frame_entries<'a>(data: &'a [u8], out: &mut Vec<(&'a [u8], u32)>) {
     assert_eq!(&data[..4], b"TKV1", "bad vocabulary frame magic");
     let n_tokens = u32::from_le_bytes(data[4..8].try_into().unwrap()) as usize;
     let rank0 = u32::from_le_bytes(data[8..12].try_into().unwrap());
@@ -105,10 +131,10 @@ fn insert_frame(data: &[u8], ranks: &mut FxHashMap<Vec<u8>, u32>) {
     }
     assert_eq!(at, data.len(), "vocabulary frame body length mismatch");
 
-    ranks.reserve(n_tokens);
+    out.reserve(n_tokens);
     for (i, &len) in lengths.iter().enumerate() {
         let start = cursors[len];
         cursors[len] = start + len;
-        ranks.insert(data[start..start + len].to_vec(), rank0 + i as u32);
+        out.push((&data[start..start + len], rank0 + i as u32));
     }
 }

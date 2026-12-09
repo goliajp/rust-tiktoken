@@ -7,7 +7,6 @@ use super::*;
 /// Vocabulary size: 100,256 regular tokens + 5 special tokens.
 #[cfg(feature = "vocab-cl100k_base")]
 pub fn cl100k_base() -> CoreBpe {
-    let encoder = parse_tkv(CL100K_BASE_CHAIN);
     let special = special_tokens(&[
         ("<|endoftext|>", 100257),
         ("<|fim_prefix|>", 100258),
@@ -15,8 +14,8 @@ pub fn cl100k_base() -> CoreBpe {
         ("<|fim_suffix|>", 100260),
         ("<|endofprompt|>", 100276),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        CL100K_BASE_CHAIN,
         special,
         CL100K_PATTERN,
         FastPath::Cl100k,
@@ -122,10 +121,9 @@ pub fn o200k_harmony() -> CoreBpe {
 /// Uses the same merge ranks and regex pattern as p50k_base.
 #[cfg(feature = "vocab-r50k_base")]
 pub fn r50k_base() -> CoreBpe {
-    let encoder = parse_tkv(R50K_BASE_CHAIN);
     let special = special_tokens(&[("<|endoftext|>", 50256)]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        R50K_BASE_CHAIN,
         special,
         P50K_PATTERN,
         FastPath::P50k,

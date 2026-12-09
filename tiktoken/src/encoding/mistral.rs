@@ -7,7 +7,6 @@ use super::*;
 /// Vocabulary size: 131,072 regular tokens + 1000 special tokens.
 #[cfg(feature = "vocab-mistral_v3")]
 pub fn mistral_v3() -> CoreBpe {
-    let encoder = parse_tkv(MISTRAL_V3_CHAIN);
     let special = special_tokens(&[
         ("<unk>", 0),
         ("<s>", 1),
@@ -26,8 +25,8 @@ pub fn mistral_v3() -> CoreBpe {
         ("[MIDDLE]", 15),
         ("[SUFFIX]", 16),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        MISTRAL_V3_CHAIN,
         special,
         MISTRAL_V3_PATTERN,
         FastPath::Tekken,
@@ -42,7 +41,6 @@ pub fn mistral_v3() -> CoreBpe {
 /// (Mistral Small 4) keep the 131k vocabulary and use `mistral_v3`.
 #[cfg(feature = "vocab-mistral_v15")]
 pub fn mistral_v15() -> CoreBpe {
-    let encoder = parse_tkv(MISTRAL_V15_CHAIN);
     let special = special_tokens(&[
         ("<unk>", 0),
         ("<s>", 1),
@@ -72,8 +70,8 @@ pub fn mistral_v15() -> CoreBpe {
         ("[MODEL_SETTINGS]", 36),
         ("[/MODEL_SETTINGS]", 37),
     ]);
-    CoreBpe::new(
-        encoder,
+    CoreBpe::from_chain(
+        MISTRAL_V15_CHAIN,
         special,
         MISTRAL_V15_PATTERN,
         FastPath::Tekken15,
