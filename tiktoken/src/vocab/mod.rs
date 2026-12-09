@@ -15,6 +15,7 @@ mod fast;
 mod filter;
 mod frags;
 mod key;
+mod links;
 mod long;
 mod long_derived;
 mod splits;

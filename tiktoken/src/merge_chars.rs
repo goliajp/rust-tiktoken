@@ -94,6 +94,9 @@ pub(super) fn merge_chars<E: PartEnds>(
     debug_assert!((2..=255).contains(&n));
     assert!(ids.len() >= n && (!E::ON || ends.len() >= n));
     let table = atoms.walls();
+    let links = atoms.links();
+    // the atom that ends where the next char starts, 0 for none
+    let mut prev = 0;
     let probe = vocab.rank_probe();
     let single = |b: u32| vocab.rank_single(b as u8);
     // the current run: `m` parts, `at[m]` the end of the last
@@ -184,6 +187,7 @@ pub(super) fn merge_chars<E: PartEnds>(
                     i += 1;
                 }
             }
+            prev = 0;
             continue;
         };
         let cw = table.word(cp);
@@ -191,20 +195,23 @@ pub(super) fn merge_chars<E: PartEnds>(
             for j in 0..l {
                 push!(single(w >> (8 * j) & 0xFF), i + j, 1);
             }
+            prev = 0;
         } else if let Some(r) = cw.atom() {
             // an atom that merges with nothing on one side ends the run
-            // there
+            // there, and so do two atoms that no token holds side by side
             let (before, after) = cw.alone();
-            if before {
+            if before || (prev != 0 && !links.may_join(prev, cp)) {
                 flush!();
                 m = 0;
             }
             push!(r, i, l);
+            prev = cp;
             if after {
                 flush!();
                 m = 0;
             }
         } else {
+            prev = 0;
             flush!();
             m = 0;
             let b = |j: u32| single(w >> (8 * j) & 0xFF);
