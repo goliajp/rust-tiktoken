@@ -6,51 +6,57 @@
 //! either side of such a pair are independent sequences, as at a wall char,
 //! and most of a merge's lookups in CJK text ask about such pairs.
 //!
-//! One word per code point from U+0080 to U+FFFF: a hashed bit for every
-//! char found right after it in a token (low half) and for every char found
-//! right before it (high half). A pair may join only if both halves say so;
-//! a pair that is in a token always passes.
+//! Hash each ordered pair to one bit in a 128 KiB table. A collision can
+//! only keep a run together for the exact merge to check.
 
 const FIRST: u32 = 0x80;
+const INDEX_BITS: u32 = 14;
 
 pub(crate) struct Links(Box<[u64]>);
 
-/// The bit of `cp` in a half word.
 #[inline(always)]
-fn bit(cp: u32) -> u32 {
-    cp.wrapping_mul(0x9E37_79B1) >> 27
+fn signature(a: u32, b: u32) -> (usize, u64) {
+    let hash = ((a << 16) | b).wrapping_mul(0x9e37_79b1);
+    // use the top 14 bits for the word and the next six for the bit
+    let index = hash >> (32 - INDEX_BITS);
+    let bit = (hash >> (32 - INDEX_BITS - 6)) & 63;
+    (index as usize, 1 << bit)
 }
 
 impl Links {
     pub(crate) fn new() -> Self {
-        Self(vec![0; (0x10000 - FIRST) as usize].into_boxed_slice())
+        Self(vec![0; 1 << INDEX_BITS].into_boxed_slice())
     }
 
-    /// Record that some token holds the char `a` right before the char `b`.
     pub(crate) fn add(&mut self, a: u32, b: u32) {
-        self.0[(a - FIRST) as usize] |= 1 << bit(b);
-        self.0[(b - FIRST) as usize] |= 1 << (32 + bit(a));
+        let (index, mask) = signature(a, b);
+        self.0[index] |= mask;
     }
 
-    /// Whether some token may hold the char `a` right before the char `b`;
-    /// both are code points of 2- or 3-byte chars.
     #[inline(always)]
     pub(crate) fn may_join(&self, a: u32, b: u32) -> bool {
         debug_assert!((FIRST..0x10000).contains(&a) && (FIRST..0x10000).contains(&b));
-        // SAFETY: a 2- or 3-byte char's code point is in FIRST..0x10000
-        let (after_a, before_b) = unsafe {
-            (
-                *self.0.get_unchecked((a - FIRST) as usize),
-                *self.0.get_unchecked((b - FIRST) as usize),
-            )
-        };
-        (after_a >> bit(b)) & (before_b >> (32 + bit(a))) & 1 != 0
+        let (index, mask) = signature(a, b);
+        self.0[index] & mask != 0
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pairs_at_both_code_point_limits_survive_other_insertions() {
+        let mut links = Links::new();
+        for cp in FIRST..=0xffff {
+            links.add(FIRST, cp);
+            links.add(cp, 0xffff);
+        }
+        for cp in FIRST..=0xffff {
+            assert!(links.may_join(FIRST, cp));
+            assert!(links.may_join(cp, 0xffff));
+        }
+    }
 
     #[test]
     fn recorded_pairs_pass_and_most_others_do_not() {
