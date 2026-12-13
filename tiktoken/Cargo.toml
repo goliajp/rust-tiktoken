@@ -73,7 +73,8 @@ vocab-glm5 = ["vocab-decoder", "vocab-glm4", "dep:tiktoken-vocab-zhipu", "tiktok
 vocab-minimax_m2 = ["vocab-decoder", "dep:tiktoken-vocab-minimax", "tiktoken-vocab-minimax/minimax_m2"]
 
 [dependencies]
-ruzstd = { version = "^0.9", optional = true }
+# Embedded TKV frames have no content checksum.
+ruzstd = { version = "^0.9", optional = true, default-features = false, features = ["std"] }
 tiktoken-vocab-openai = { version = "1.0.0", path = "../vocabs/openai", optional = true }
 tiktoken-vocab-meta = { version = "1.0.0", path = "../vocabs/meta", optional = true }
 tiktoken-vocab-deepseek = { version = "1.0.0", path = "../vocabs/deepseek", optional = true }
