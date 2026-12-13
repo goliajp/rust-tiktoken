@@ -197,19 +197,14 @@ pub(super) fn merge_chars<E: PartEnds>(
             }
             prev = 0;
         } else if let Some(r) = cw.atom() {
-            // an atom that merges with nothing on one side ends the run
-            // there, and so do two atoms that no token holds side by side
-            let (before, after) = cw.alone();
-            if before || (prev != 0 && !links.may_join(prev, cp)) {
+            // a missing link separates the two runs even if either atom
+            // can merge with a different neighbour
+            if prev != 0 && !links.may_join(prev, cp) {
                 flush!();
                 m = 0;
             }
             push!(r, i, l);
             prev = cp;
-            if after {
-                flush!();
-                m = 0;
-            }
         } else {
             prev = 0;
             flush!();

@@ -23,9 +23,6 @@ use std::collections::HashMap;
 const FIRST: u32 = 0x80;
 const RANK_BITS: u32 = 22;
 const RANK_MASK: u32 = (1 << RANK_BITS) - 1;
-// an atom that no token has bytes before, or after
-const ALONE_BEFORE: u32 = 1 << 22;
-const ALONE_AFTER: u32 = 1 << 23;
 const KIND_SHIFT: u32 = 24;
 // kinds
 const PLAIN: u32 = 0;
@@ -70,14 +67,6 @@ impl CharWord {
     #[inline(always)]
     pub(crate) fn atom(self) -> Option<u32> {
         (self.0 & (3 << KIND_SHIFT) == ATOM << KIND_SHIFT).then_some(self.0 & RANK_MASK)
-    }
-
-    /// Whether an atom never merges with the parts before it, and with
-    /// those after it: no token holds its bytes with bytes before them, or
-    /// after them, so no part that takes in the atom grows past that side.
-    #[inline(always)]
-    pub(crate) fn alone(self) -> (bool, bool) {
-        (self.0 & ALONE_BEFORE != 0, self.0 & ALONE_AFTER != 0)
     }
 
     /// A wall's parts: the id of its first two bytes joined, if they are,
@@ -148,7 +137,6 @@ impl Walls {
         heads: &HashMap<Vec<u8>, Vec<Box<[u8]>>>,
         tails: &HashMap<Vec<u8>, Vec<Box<[u8]>>>,
         atoms: impl Iterator<Item = (u32, u32)>,
-        context: &[u8],
         get: &impl Fn(&[u8]) -> Option<u32>,
     ) -> Self {
         let mut head_pairs = Box::new([0u64; 1024]);
@@ -213,10 +201,7 @@ impl Walls {
             }
             let atom = atom_of[(cp - FIRST) as usize];
             if atom != u32::MAX {
-                let c = context[cp as usize];
-                let alone = if c & 1 == 0 { ALONE_BEFORE } else { 0 }
-                    | if c & 2 == 0 { ALONE_AFTER } else { 0 };
-                *w = atom | ATOM << KIND_SHIFT | alone | flags;
+                *w = atom | ATOM << KIND_SHIFT | flags;
                 continue;
             }
             if get(b).is_some() {
@@ -289,7 +274,8 @@ impl Walls {
     /// table word `w`, so that the word applies there.
     #[inline(always)]
     pub(crate) fn clear(&self, piece: &[u8], a: usize, l: usize, w: CharWord) -> bool {
-        w.0 & (HEADS | TAILS) == 0 || !self.crossed(piece, a, l, w.0)
+        // testing the flags separately adds a branch for each character
+        !self.crossed(piece, a, l, w.0)
     }
 
     /// Whether a fragment occurs over the char at `piece[a..a + l]` with
