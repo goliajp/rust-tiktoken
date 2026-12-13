@@ -242,3 +242,18 @@ fn atoms_match_byte_merges_on_long_runs_of_one_script() {
         }
     }
 }
+
+#[test]
+fn atoms_match_byte_merges_on_mixed_script_boundaries() {
+    for &name in crate::list_encodings() {
+        let v = crate::get_encoding(name).unwrap().vocab();
+        for middle in [1, 15, 30, 31, 32, 33, 48, 119] {
+            let word = format!(" 中{}文", "a".repeat(middle));
+            for prefix in 0..=3 {
+                for suffix in 0..=2 {
+                    check(v, &word.as_bytes()[prefix..word.len() - suffix], name);
+                }
+            }
+        }
+    }
+}

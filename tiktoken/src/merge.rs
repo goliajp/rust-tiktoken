@@ -280,22 +280,12 @@ fn atoms_at(atoms: &Atoms, piece: &[u8], i: usize, l: usize) -> Option<u32> {
     atoms.at(piece, i, l)
 }
 
-/// Whether most bytes of `piece` belong to multibyte chars. Starting from
-/// atoms pays off on such pieces; on words with a curly quote or an accent
-/// the extra lookups cost more than the merges they save.
+/// Estimate whether starting from characters pays off. Sample both ends,
+/// allowing one leading ASCII byte such as a space. Either merge produces
+/// the same tokens, including when a piece starts or ends mid-character.
 #[inline(always)]
 pub(crate) fn mostly_multibyte(piece: &[u8]) -> bool {
-    // most words of Latin script end in ASCII: one compare turns them away
-    if piece[piece.len() - 1] < 0x80 {
-        return false;
-    }
-    let (words, rest) = piece.as_chunks::<8>();
-    let high = words
-        .iter()
-        .map(|w| (u64::from_le_bytes(*w) & 0x8080_8080_8080_8080).count_ones() as usize)
-        .sum::<usize>()
-        + rest.iter().filter(|&&b| b >= 0x80).count();
-    2 * high > piece.len()
+    piece[piece.len() - 1] >= 0x80 && (piece[0] >= 0x80 || (piece.len() > 1 && piece[1] >= 0x80))
 }
 
 /// Merge a piece of `1..=SMALL_MAX` bytes into `ids`; returns the id count.

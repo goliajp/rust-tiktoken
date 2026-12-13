@@ -2,6 +2,7 @@
 //! references, with an 8-bit hash tag so most mismatched slots are rejected
 //! without loading the arena bytes.
 
+use super::filter::KeyFilter;
 use super::key::hash_long;
 
 #[derive(Clone, Copy)]
@@ -23,6 +24,7 @@ const EMPTY: LongSlot = LongSlot {
 pub(crate) struct LongTable {
     slots: Box<[LongSlot]>,
     mask: usize,
+    filter: KeyFilter,
 }
 
 #[inline]
@@ -49,7 +51,15 @@ impl LongTable {
                 len,
             };
         }
-        Self { slots, mask }
+        let hashes = items
+            .iter()
+            .map(|&(_, off, len)| hash_long(&arena[off as usize..(off + len) as usize]));
+        let filter = KeyFilter::build(hashes);
+        Self {
+            slots,
+            mask,
+            filter,
+        }
     }
 
     /// Ask for the slot of `hash` ahead of its lookup.
@@ -64,6 +74,9 @@ impl LongTable {
 
     /// [`get`](Self::get) with the token's [`hash_long`] already computed.
     pub(crate) fn get_hashed(&self, arena: &[u8], token: &[u8], hash: u64) -> Option<u32> {
+        if !self.filter.may_contain(hash) {
+            return None;
+        }
         let tag = tag(hash);
         let mut idx = hash as usize & self.mask;
         loop {
