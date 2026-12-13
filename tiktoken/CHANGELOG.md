@@ -35,6 +35,18 @@ entries below.
 
 ## [Unreleased]
 
+### Performance
+
+- Chinese, Japanese and other text with many long pieces encodes faster,
+  both the first time and again. The shared table of long merge results
+  has four times as many buckets, so lookups walk shorter chains and fewer
+  pieces fall back to the thread's own cache. Measured on an Apple M-series
+  machine, one thread, 1200-character documents of a Chinese novel on
+  `o200k_base`: 14.15 µs to 13.73 µs per new document, 6.21 µs to 5.72 µs
+  per repeated one. English text is unchanged. Peak memory grows by up to
+  2 MiB per encoding in use (native targets only; WebAssembly is
+  unchanged). Token ids are unchanged.
+
 ## [5.9.1] - 2026-12-10
 
 ### Performance
