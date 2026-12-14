@@ -30,8 +30,11 @@ pub(crate) const LONG_KEY_MAX: usize = 255;
 const BUCKET: usize = 8;
 // wasm linear memory has no lazily mapped zero pages: the whole arena counts
 // from the first long piece on, for every encoding in use
+// a CJK corpus publishes tens of thousands of clauses: with fewer buckets the
+// lookups walk long, cold chains and full buckets send pieces to the
+// thread-local cache
 #[cfg(not(target_arch = "wasm32"))]
-const BUCKETS: usize = 1 << 13;
+const BUCKETS: usize = 1 << 15;
 #[cfg(not(target_arch = "wasm32"))]
 const ARENA_WORDS: usize = 1 << 20;
 #[cfg(target_arch = "wasm32")]
@@ -89,9 +92,18 @@ fn tag(h: u64) -> u64 {
 
 impl LongDerived {
     pub(crate) fn new() -> Self {
-        let buckets = (0..BUCKETS)
-            .map(|_| Bucket(std::array::from_fn(|_| AtomicU64::new(0))))
-            .collect();
+        // where the allocator maps zeroed pages lazily, buckets no text has
+        // reached take no memory
+        let layout = std::alloc::Layout::array::<Bucket>(BUCKETS).unwrap();
+        // SAFETY: the layout is not empty, and all-zero bytes are a valid
+        // `Bucket` (every slot empty)
+        let buckets = unsafe {
+            let p = std::alloc::alloc_zeroed(layout).cast::<Bucket>();
+            if p.is_null() {
+                std::alloc::handle_alloc_error(layout);
+            }
+            Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, BUCKETS))
+        };
         // zeroed pages are mapped lazily; only the part in use is touched
         let words = vec![0u32; ARENA_WORDS].into_boxed_slice();
         // SAFETY: AtomicU32 has the same size, alignment and bit validity as u32

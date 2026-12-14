@@ -138,3 +138,16 @@ fn frame_entries<'a>(data: &'a [u8], out: &mut Vec<(&'a [u8], u32)>) {
         out.push((&data[start..start + len], rank0 + i as u32));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn embedded_frames_need_no_checksum_decoder() {
+        for (name, chain) in crate::encoding::vocab_oracle::chains() {
+            for frame in chain {
+                // Bit 2 of the zstd frame descriptor signals a content checksum.
+                assert_eq!(frame[4] & 4, 0, "{name} needs checksum support");
+            }
+        }
+    }
+}

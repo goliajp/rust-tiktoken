@@ -35,6 +35,37 @@ entries below.
 
 ## [Unreleased]
 
+## [5.9.2] - 2026-12-14
+
+### Performance
+
+- Chinese and Japanese text met for the first time encodes faster, mostly
+  on `o200k_base`. The merge decides from both ends of a piece whether to
+  start from whole characters, substrings that split a character are
+  filtered by the bytes at their edges and their width before any lookup,
+  and long tokens are looked up through their own filter. Measured on an Apple
+  M-series machine, one thread, a stream of new 1200-character documents
+  on `o200k_base`: a Chinese novel 17.4 µs to 14.2 µs per document, a
+  Japanese novel 16.6 µs to 14.7 µs, documents of random characters
+  23.5 µs to 21.1 µs. On `cl100k_base` the same Chinese novel goes from
+  14.6 µs to 14.4 µs, while repeated Chinese documents take about 1%
+  longer and new English documents about 1.5% longer.
+- The filter of characters that can stand next to each other in a token is
+  a 128 KiB bitset instead of a 512 KiB table, about 380 KiB less memory
+  per vocabulary in use.
+- Embedded vocabularies are decoded without the checksum hashing that the
+  `zstd` decoder enables by default, since their frames carry no checksum.
+  Builds with vocabularies no longer pull in `twox-hash`.
+- Chinese, Japanese and other text with many long pieces encodes faster,
+  both the first time and again. The shared table of long merge results
+  has four times as many buckets, so lookups walk shorter chains and fewer
+  pieces fall back to the thread's own cache. Measured on an Apple M-series
+  machine, one thread, 1200-character documents of a Chinese novel on
+  `o200k_base`: 14.15 µs to 13.73 µs per new document, 6.21 µs to 5.72 µs
+  per repeated one. English text is unchanged. Peak memory grows by up to
+  2 MiB per encoding in use (native targets only; WebAssembly is
+  unchanged). Token ids are unchanged.
+
 ## [5.9.1] - 2026-12-10
 
 ### Performance

@@ -14,8 +14,8 @@
 //! which of its 1- and 2-byte prefixes and suffixes some fragment shares.
 //! Most occurrences then need one more test: a fragment that covers part of
 //! a char and bytes before it contains the byte pair across the char's
-//! start, and one that covers bytes after it the pair across its end; one
-//! bit per byte pair says whether any fragment has such a pair there.
+//! start, and one that covers bytes after it the pair across its end. Each
+//! pair maps to a mask of possible fragment widths at that edge.
 
 use super::frags::{Frags, Side};
 use std::collections::HashMap;
@@ -23,9 +23,6 @@ use std::collections::HashMap;
 const FIRST: u32 = 0x80;
 const RANK_BITS: u32 = 22;
 const RANK_MASK: u32 = (1 << RANK_BITS) - 1;
-// an atom that no token has bytes before, or after
-const ALONE_BEFORE: u32 = 1 << 22;
-const ALONE_AFTER: u32 = 1 << 23;
 const KIND_SHIFT: u32 = 24;
 // kinds
 const PLAIN: u32 = 0;
@@ -37,12 +34,11 @@ const BYTES: u32 = 0;
 const JOIN_FIRST: u32 = 1;
 const JOIN_LAST: u32 = 2;
 // some fragment shares the char's first byte, first two, last two, last one
-const HEAD1: u32 = 1 << 28;
+const FLAGS_SHIFT: u32 = 28;
+const HEAD1: u32 = 1 << FLAGS_SHIFT;
 const HEAD2: u32 = 1 << 29;
 const TAIL2: u32 = 1 << 30;
 const TAIL1: u32 = 1 << 31;
-const HEADS: u32 = HEAD1 | HEAD2;
-const TAILS: u32 = TAIL1 | TAIL2;
 
 /// How the merge may start from one char.
 pub(crate) enum Start {
@@ -70,14 +66,6 @@ impl CharWord {
     #[inline(always)]
     pub(crate) fn atom(self) -> Option<u32> {
         (self.0 & (3 << KIND_SHIFT) == ATOM << KIND_SHIFT).then_some(self.0 & RANK_MASK)
-    }
-
-    /// Whether an atom never merges with the parts before it, and with
-    /// those after it: no token holds its bytes with bytes before them, or
-    /// after them, so no part that takes in the atom grows past that side.
-    #[inline(always)]
-    pub(crate) fn alone(self) -> (bool, bool) {
-        (self.0 & ALONE_BEFORE != 0, self.0 & ALONE_AFTER != 0)
     }
 
     /// A wall's parts: the id of its first two bytes joined, if they are,
@@ -120,8 +108,8 @@ pub(crate) struct Walls {
     // byte pairs across a char edge inside some fragment: (lead byte of the
     // char it ends in, byte before) and (last byte it takes from a char,
     // byte after)
-    head_pairs: Box<[u64; 1024]>,
-    tail_pairs: Box<[u64; 1024]>,
+    head_pairs: Box<[u8; 16384]>,
+    tail_pairs: Box<[u8; 16384]>,
     // the bytes fragments need outside the char, by the 1 or 2 bytes they
     // share with it (keys of `before` start with a lead byte, of `after`
     // with a continuation byte)
@@ -129,15 +117,10 @@ pub(crate) struct Walls {
     after: Frags,
 }
 
+// The lead or continuation byte has fixed high bits on each side.
 #[inline(always)]
-fn bit(set: &[u64; 1024], a: u8, b: u8) -> bool {
-    let i = (a as usize) << 8 | b as usize;
-    set[i / 64] >> (i % 64) & 1 != 0
-}
-
-fn set_bit(set: &mut [u64; 1024], a: u8, b: u8) {
-    let i = (a as usize) << 8 | b as usize;
-    set[i / 64] |= 1 << (i % 64);
+fn edge(a: u8, b: u8) -> usize {
+    ((a as usize & 63) << 8) | b as usize
 }
 
 impl Walls {
@@ -148,24 +131,24 @@ impl Walls {
         heads: &HashMap<Vec<u8>, Vec<Box<[u8]>>>,
         tails: &HashMap<Vec<u8>, Vec<Box<[u8]>>>,
         atoms: impl Iterator<Item = (u32, u32)>,
-        context: &[u8],
         get: &impl Fn(&[u8]) -> Option<u32>,
     ) -> Self {
-        let mut head_pairs = Box::new([0u64; 1024]);
-        let mut tail_pairs = Box::new([0u64; 1024]);
+        let mut head_pairs = Box::new([0u8; 16384]);
+        let mut tail_pairs = Box::new([0u8; 16384]);
         for (k, ts) in heads {
+            let flag = if k.len() == 1 { HEAD1 } else { HEAD2 };
             for t in ts {
-                set_bit(&mut head_pairs, k[0], t[t.len() - k.len() - 1]);
+                head_pairs[edge(k[0], t[t.len() - k.len() - 1])] |= (flag >> FLAGS_SHIFT) as u8;
             }
         }
         for (k, ts) in tails {
+            let flag = if k.len() == 1 { TAIL1 } else { TAIL2 };
             for t in ts {
-                set_bit(&mut tail_pairs, k[k.len() - 1], t[k.len()]);
+                tail_pairs[edge(k[k.len() - 1], t[k.len()])] |= (flag >> FLAGS_SHIFT) as u8;
             }
         }
         let before = Frags::build(heads, Side::Before);
         let after = Frags::build(tails, Side::After);
-        // the 1- and 2-byte keys present, by their bytes
         let mut keys = vec![0u64; 1024 + 4].into_boxed_slice();
         for k in heads.keys().chain(tails.keys()) {
             let i = match k[..] {
@@ -185,7 +168,6 @@ impl Walls {
         };
         let mut chars = vec![0u32; (0x10000 - FIRST) as usize].into_boxed_slice();
         let mut atom_of = vec![u32::MAX; chars.len()];
-        // a char whose rank does not fit the word stays plain
         for (cp, rank) in atoms.filter(|a| a.1 <= RANK_MASK) {
             atom_of[(cp - FIRST) as usize] = rank;
         }
@@ -196,8 +178,7 @@ impl Walls {
             let mut buf = [0u8; 3];
             let b = c.encode_utf8(&mut buf).as_bytes();
             let n = b.len();
-            // head keys start with a lead byte and tail keys with a
-            // continuation byte, so one set holds both
+            // Lead and continuation bytes keep head and tail keys distinct.
             let mut flags = 0;
             for (k, flag) in [(&b[..1], HEAD1), (&b[n - 1..], TAIL1)] {
                 if has(k) {
@@ -213,10 +194,7 @@ impl Walls {
             }
             let atom = atom_of[(cp - FIRST) as usize];
             if atom != u32::MAX {
-                let c = context[cp as usize];
-                let alone = if c & 1 == 0 { ALONE_BEFORE } else { 0 }
-                    | if c & 2 == 0 { ALONE_AFTER } else { 0 };
-                *w = atom | ATOM << KIND_SHIFT | alone | flags;
+                *w = atom | ATOM << KIND_SHIFT | flags;
                 continue;
             }
             if get(b).is_some() {
@@ -289,7 +267,8 @@ impl Walls {
     /// table word `w`, so that the word applies there.
     #[inline(always)]
     pub(crate) fn clear(&self, piece: &[u8], a: usize, l: usize, w: CharWord) -> bool {
-        w.0 & (HEADS | TAILS) == 0 || !self.crossed(piece, a, l, w.0)
+        // testing the flags separately adds a branch for each character
+        !self.crossed(piece, a, l, w.0)
     }
 
     /// Whether a fragment occurs over the char at `piece[a..a + l]` with
@@ -297,13 +276,13 @@ impl Walls {
     #[inline(always)]
     fn crossed(&self, piece: &[u8], a: usize, l: usize, w: u32) -> bool {
         let (e, n) = (a + l, piece.len());
-        // both tests without branches: which of them applies varies from
-        // char to char, and the branches mispredicted
+        // Clamp both neighbours. At a piece boundary the exact check
+        // rejects any match because there is no room for outside bytes.
         let before = piece[a.saturating_sub(1)];
         let after = piece[e.min(n - 1)];
-        let head = (w & HEADS != 0) & (a > 0) & bit(&self.head_pairs, piece[a], before);
-        let tail = (w & TAILS != 0) & (e < n) & bit(&self.tail_pairs, piece[e - 1], after);
-        (head | tail) && self.crossed_exactly(piece, a, e, w)
+        let head = self.head_pairs[edge(piece[a], before)];
+        let tail = self.tail_pairs[edge(piece[e - 1], after)];
+        (head | tail) & ((w >> FLAGS_SHIFT) as u8) != 0 && self.crossed_exactly(piece, a, e, w)
     }
 
     #[cold]
@@ -313,5 +292,31 @@ impl Walls {
             || (w & HEAD2 != 0 && self.before.occurs(&piece[a..a + 2], piece, a))
             || (w & TAIL1 != 0 && self.after.occurs(&piece[e - 1..e], piece, e))
             || (w & TAIL2 != 0 && self.after.occurs(&piece[e - 2..e], piece, e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn edge_candidates_require_an_exact_fragment() {
+        let [a, b, c] = [0xe4, 0xb8, 0xad]; // U+4E2D
+        let heads = HashMap::from([
+            (vec![a], vec![Box::<[u8]>::from([a, a])]),
+            (vec![a, b], vec![Box::<[u8]>::from([1, a, b])]),
+        ]);
+        let tails = HashMap::from([
+            (vec![c], vec![Box::<[u8]>::from([c, c])]),
+            (vec![b, c], vec![Box::<[u8]>::from([b, c, 2])]),
+        ]);
+        let walls = Walls::build(&heads, &tails, std::iter::empty(), &|_| None);
+        let w = walls.word(0x4e2d);
+        // Both clamped neighbours occur in the tables at the piece ends.
+        assert!(walls.clear(&[a, b, c], 0, 3, w));
+        for x in 0..=255 {
+            assert_eq!(walls.clear(&[x, a, b, c], 1, 3, w), x != a && x != 1);
+            assert_eq!(walls.clear(&[a, b, c, x], 0, 3, w), x != c && x != 2);
+        }
     }
 }
