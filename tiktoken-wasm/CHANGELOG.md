@@ -5,6 +5,15 @@ All notable changes to this crate / npm package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.2] - 2026-12-14
+
+### Performance
+
+- Chinese and Japanese text met for the first time encodes faster, and each
+  vocabulary takes about 380 KiB less memory, from `tiktoken` 5.9.2. The
+  larger table of long merge results in `tiktoken` 5.9.2 applies to native
+  targets only.
+
 ## [5.9.1] - 2026-12-10
 
 ### Performance
