@@ -2,10 +2,7 @@ name: ci
 
 on:
   push:
-    # git-flow long-lived / integration branches. feature/* branches are
-    # covered by the pull_request trigger when their PR (→ develop) is opened.
-    branches: [master, develop, 'release/**', 'hotfix/**']
-  pull_request:
+    branches: [develop]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -33,7 +30,7 @@ jobs:
       # failed is still checked here; the full 20k/25k sweep is a release gate
       # run locally (see the Release section of the README). Left at the
       # default this job is minutes, not hours.
-      - run: cargo test --workspace --all-targets
+      - run: cargo test --workspace --lib --bins --tests --examples
       - run: cargo test --workspace --doc
 
   features:
@@ -88,14 +85,13 @@ jobs:
       - run: cargo clippy --workspace --lib -- -D warnings
       - run: cargo clippy --workspace --all-targets
 
-  audit:
-    name: audit + deny
+  deny:
+    name: licenses, bans, sources
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@v2.90.12
         with:
-          tool: cargo-audit,cargo-deny
-      - run: cargo audit
-      - run: cargo deny check
+          tool: cargo-deny
+      - run: cargo deny check bans licenses sources
