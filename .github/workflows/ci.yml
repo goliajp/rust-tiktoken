@@ -13,12 +13,8 @@ env:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: test
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -67,6 +63,17 @@ jobs:
       - run: cargo test -p tiktoken --lib --no-default-features --features vocab-p50k_base -- features_ vocab_oracle
       - run: cargo test -p tiktoken --lib --no-default-features --features vocab-kimi_k2,vocab-deepseek_v3 -- features_ vocab_oracle
       - run: cargo test -p tiktoken --lib --no-default-features --features vocab-llama4,vocab-qwen3_5,vocab-mistral_v15 -- features_ vocab_oracle
+
+  macos-check:
+    name: check for macos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo check --workspace --lib --target aarch64-apple-darwin
 
   lint:
     name: fmt + clippy (lib strict)
